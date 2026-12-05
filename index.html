@@ -66,6 +66,7 @@
       background: rgba(63,166,160,0.15);
       border: 1px solid rgba(63,166,160,0.3);
     }
+    .banniere { width: 100%; display: block; max-height: 180px; object-fit: cover; }
     .topbar h1  { font-size: 15px; font-weight: 600; color: #d4ece8; }
     .topbar-sub { font-size: 11px; color: var(--text-3); margin-top: 2px; }
     .etat-reseau {
@@ -413,12 +414,14 @@
 
 <div class="wrap">
 
+  <img class="banniere" src="banniere.jpg" alt="EKAYE — Luminaire en vitrail sur mesure à Libourne">
+
   <div class="topbar">
     <div class="topbar-icon">&#9670;</div>
     <div>
       <h1>Fiche d'intervention</h1>
       <div class="topbar-sub">EKAYE — chez le client</div>
-      <div class="topbar-sub" id="versionTitre">Page v6 du 05/12/2026 à 17:16 · Script @?</div>
+      <div class="topbar-sub" id="versionTitre">Page v7 du 05/12/2026 à 17:19 · Script @?</div>
     </div>
     <div class="etat-reseau en-ligne" id="etatReseau">en ligne</div>
   </div>
@@ -752,7 +755,7 @@
     </div>
   </details>
 
-  <div class="pied" id="versionPage">Page v6 · Script @?</div>
+  <div class="pied" id="versionPage">Page v7 · Script @?</div>
 
 </div>
 
@@ -1019,6 +1022,7 @@ function ligneFinances_(fiche) {
  * HTML du PDF. signatures = { client, frederic } (data URL ou URL ; absente = pas d'image).
  * meta (facultatif, PDF seulement) = { recueLe: 'AAAA-MM-JJ HH:MM', idEnvoi } : pied de page
  * « Reçue le … · Envoi … · Mentions v… ». Absent dans le cadre de signature de la page.
+ * meta.banniere (facultatif) : image d'en-tête EKAYE (data URL ou URL), en haut du PDF.
  */
 function htmlFiche_(fiche, numero, photosUrls, signatures, meta) {
   const client = fiche.client || {};
@@ -1043,7 +1047,11 @@ function htmlFiche_(fiche, numero, photosUrls, signatures, meta) {
     '<style>body{font-family:Arial,sans-serif;font-size:12px;color:#222;margin:24px}h1{font-size:18px}' +
     'h2{font-size:13px;margin:14px 0 4px}.photo{width:30%;margin:4px}.sig{height:70px;border-bottom:1px solid #999}' +
     '.mentions{font-size:11px;color:#444;border:1px solid #ccc;padding:8px}.pied{font-size:10px;color:#666;margin-top:16px}' +
+    '.banniere{width:100%;display:block;margin-bottom:12px}' +
     '</style></head><body>' +
+    (meta && !vide_(meta.banniere)
+      ? '<img class="banniere" src="' + esc_(meta.banniere) + '" alt="EKAYE — Luminaire en vitrail sur mesure à Libourne">'
+      : '') +
     '<h1>EKAYE — Fiche d\'intervention ' + esc_(numero) + '</h1>' +
     '<p><strong>' + esc_(fiche.type) + '</strong> — ' + esc_(dateFr_(fiche.date)) + '</p>' +
     (restitution ? '<p>Dossier d\'origine : ' + esc_(fiche.dossier) + '</p>' : '') +
@@ -1104,8 +1112,8 @@ function texteEmail_(fiche, numero, pourClient, raison) {
   /* ── Configuration ─────────────────────────────────────────────────────── */
   // À monter avec chaque publication : c'est le seul moyen, depuis le téléphone, de
   // savoir s'il sert encore l'ancienne page.
-  var VERSION_PAGE = 'v6';
-  var DATE_PAGE = '05/12/2026 à 17:16';  // à mettre à jour avec VERSION_PAGE à chaque publication
+  var VERSION_PAGE = 'v7';
+  var DATE_PAGE = '05/12/2026 à 17:19';  // à mettre à jour avec VERSION_PAGE à chaque publication
 
   // { url, cle } — saisis une fois par appareil. La page est publique : rien de tout
   // cela n'est écrit dans son code.

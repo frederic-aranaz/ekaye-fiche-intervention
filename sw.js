@@ -10,9 +10,9 @@
  */
 'use strict';
 
-var CACHE = 'fiche-v6';
+var CACHE = 'fiche-v7';
 var FICHIERS = ['./', 'index.html', 'manifest.webmanifest', 'icone.svg', 'apple-touch-icon.png',
-  'icone-192.png', 'icone-512.png'];
+  'icone-192.png', 'icone-512.png', 'banniere.jpg'];
 
 // Chemins absolus des fichiers de la page (« ./ » = la racine du site).
 var CHEMINS = FICHIERS.map(function (f) { return new URL(f, self.location).pathname; });
