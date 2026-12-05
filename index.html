@@ -418,6 +418,7 @@
     <div>
       <h1>Fiche d'intervention</h1>
       <div class="topbar-sub">EKAYE — chez le client</div>
+      <div class="topbar-sub" id="versionTitre">Page v4 du 05/12/2026 à 12:30 · Script @?</div>
     </div>
     <div class="etat-reseau en-ligne" id="etatReseau">en ligne</div>
   </div>
@@ -737,7 +738,7 @@
     </div>
   </details>
 
-  <div class="pied" id="versionPage">Page v3 · Script @?</div>
+  <div class="pied" id="versionPage">Page v4 · Script @?</div>
 
 </div>
 
@@ -1069,7 +1070,8 @@ function texteEmail_(fiche, numero, pourClient, raison) {
   /* ── Configuration ─────────────────────────────────────────────────────── */
   // À monter avec chaque publication : c'est le seul moyen, depuis le téléphone, de
   // savoir s'il sert encore l'ancienne page.
-  var VERSION_PAGE = 'v3';
+  var VERSION_PAGE = 'v4';
+  var DATE_PAGE = '05/12/2026 à 12:30';  // à mettre à jour avec VERSION_PAGE à chaque publication
 
   // { url, cle } — saisis une fois par appareil. La page est publique : rien de tout
   // cela n'est écrit dans son code.
@@ -1575,6 +1577,7 @@ function texteEmail_(fiche, numero, pourClient, raison) {
   // Le numéro du script ne s'affiche que s'il vient d'une réponse reçue à l'instant.
   function afficherVersionScript(numero) {
     el('versionPage').textContent = 'Page ' + VERSION_PAGE + ' · Script @' + (numero || '?');
+    el('versionTitre').textContent = 'Page ' + VERSION_PAGE + ' du ' + DATE_PAGE + ' · Script @' + (numero || '?');
   }
 
   function chargerDepuisServeur() {
