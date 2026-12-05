@@ -173,18 +173,18 @@
       background: rgba(63,166,160,0.08); border: 1px solid rgba(63,166,160,0.3);
     }
 
-    /* ── Lieu d'intervention : propositions sous le champ ── */
-    .suggestions-lieu {
+    /* ── Lieu d'intervention et client : propositions sous le champ ── */
+    .suggestions, .suggestions-lieu {
       list-style: none; margin: 4px 0 0; padding: 0;
       background: var(--bg-card2); border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
     }
-    .suggestions-lieu li {
+    .suggestions li, .suggestions-lieu li {
       padding: 0.6rem 0.75rem; font-size: 13.5px; color: var(--text); line-height: 1.4; cursor: pointer;
       border-bottom: 1px solid var(--borderdiv);
     }
-    .suggestions-lieu li:last-child { border-bottom: none; }
+    .suggestions li:last-child, .suggestions-lieu li:last-child { border-bottom: none; }
     .suggestions-lieu li.locale { color: var(--ek-dark); }
-    .suggestions-lieu li:active { background: rgba(63,166,160,0.15); }
+    .suggestions li:active, .suggestions-lieu li:active { background: rgba(63,166,160,0.15); }
 
     /* ── Paiements ── */
     .ligne-paiement { display: grid; grid-template-columns: 1fr 1fr 40px; gap: 0.45rem; margin-bottom: 0.45rem; }
@@ -418,7 +418,7 @@
     <div>
       <h1>Fiche d'intervention</h1>
       <div class="topbar-sub">EKAYE — chez le client</div>
-      <div class="topbar-sub" id="versionTitre">Page v4 du 05/12/2026 à 12:30 · Script @?</div>
+      <div class="topbar-sub" id="versionTitre">Page v5 du 05/12/2026 à 15:45 · Script @?</div>
     </div>
     <div class="etat-reseau en-ligne" id="etatReseau">en ligne</div>
   </div>
@@ -479,6 +479,9 @@
           <input type="text" class="fv" id="prenom" autocapitalize="words" autocomplete="off">
         </div>
       </div>
+      <!-- Clients déjà connus (Google Contacts via le serveur, sinon les fiches et dossiers
+           gardés sur le téléphone) : en choisir un remplit tout le bloc. -->
+      <ul class="suggestions" id="suggestionsClient" style="display:none"></ul>
       <div class="fb">
         <div class="fl">Téléphone</div>
         <input type="tel" class="fv" id="telephone" autocomplete="off">
@@ -522,7 +525,7 @@
         <div class="fl">Adresse du lieu</div>
         <input type="text" class="fv" id="lieuIntervention" autocomplete="off" autocapitalize="sentences"
                placeholder="ex. 8 quai Saint-Vincent, 69001 Lyon">
-        <ul class="suggestions-lieu" id="suggestionsLieu" style="display:none"></ul>
+        <ul class="suggestions suggestions-lieu" id="suggestionsLieu" style="display:none"></ul>
       </div>
       <button type="button" class="btn-second" id="btnMaPosition" onclick="maPosition()">&#128205; Ma position</button>
       <div class="aide" id="etatLieu"></div>
@@ -738,7 +741,7 @@
     </div>
   </details>
 
-  <div class="pied" id="versionPage">Page v4 · Script @?</div>
+  <div class="pied" id="versionPage">Page v5 · Script @?</div>
 
 </div>
 
@@ -806,6 +809,26 @@ function sommePaiements_(fiche) {
 /** Une seule adresse email, de forme simple nom@domaine.ext (ni espace, ni virgule, ni point-virgule). */
 function emailValide_(texte) {
   return /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>".]+$/.test(String(texte === undefined || texte === null ? '' : texte));
+}
+
+/**
+ * Identité d'un client : même personne = même identité, quelle que soit la source (carnet
+ * Google, fiches envoyées, dossiers). L'email (minuscules, rogné) ; sinon le téléphone en
+ * chiffres, « +33 6… » / « 0033 6… » ramené à « 06… » ; sinon le nom et l'adresse (sans
+ * casse) ; '' s'il n'y a rien. Une ancienne `cle` éventuelle est ignorée. Le serveur en tire
+ * la `cle` d'un contact (email:/tel: seulement), la page s'en sert pour dédoublonner.
+ */
+function identiteClient_(client) {
+  const c = client || {};
+  const texte = function (v) { return String(v === undefined || v === null ? '' : v).trim().toLowerCase(); };
+  const email = texte(c.email);
+  if (email) return 'email:' + email;
+  let chiffres = texte(c.telephone).replace(/\D/g, '');
+  const international = /^(?:0033|33)(\d{9})$/.exec(chiffres);
+  if (international) chiffres = '0' + international[1];
+  if (chiffres) return 'tel:' + chiffres;
+  const reste = [texte(c.nom), texte(c.prenom), texte(c.adresse)];
+  return reste.join('') ? 'nom:' + reste.join('|') : '';
 }
 
 /** Lève une Error en français si la fiche est inacceptable ; sinon { ok: true }. */
@@ -1070,8 +1093,8 @@ function texteEmail_(fiche, numero, pourClient, raison) {
   /* ── Configuration ─────────────────────────────────────────────────────── */
   // À monter avec chaque publication : c'est le seul moyen, depuis le téléphone, de
   // savoir s'il sert encore l'ancienne page.
-  var VERSION_PAGE = 'v4';
-  var DATE_PAGE = '05/12/2026 à 12:30';  // à mettre à jour avec VERSION_PAGE à chaque publication
+  var VERSION_PAGE = 'v5';
+  var DATE_PAGE = '05/12/2026 à 15:45';  // à mettre à jour avec VERSION_PAGE à chaque publication
 
   // { url, cle } — saisis une fois par appareil. La page est publique : rien de tout
   // cela n'est écrit dans son code.
@@ -1090,7 +1113,7 @@ function texteEmail_(fiche, numero, pourClient, raison) {
   var BASE_FILE = 'ekaye_fiche';
   var MAGASIN_FILE = 'file_attente';
   var CLE_DOSSIERS = 'ekaye_fiche_dossiers';     // { dossiers, date ISO }
-  var CLE_ENVOYEES = 'ekaye_fiche_envoyees';     // [{ numero, nom, type, date, emailClient }]
+  var CLE_ENVOYEES = 'ekaye_fiche_envoyees';     // [{ numero, nom, type, date, emailClient, client }]
   var MAX_ENVOYEES = 10;
   // Six photos sur un réseau faible : on laisse le temps, mais pas l'éternité.
   var DELAI_ENVOI_MS = 60000;
@@ -1111,6 +1134,9 @@ function texteEmail_(fiche, numero, pourClient, raison) {
   var lieuGps = null;              // { lat, lon, precision } relevé par « Ma position »
   var lieuMinuteur = null;         // frappe dans le lieu : Photon après 350 ms de calme
   var lieuRecherche = 0;           // numéro de la dernière recherche (les réponses en retard sont ignorées)
+  var clientMinuteur = null;       // frappe dans Nom / Prénom : chercherClients après 300 ms de calme
+  var clientRecherche = 0;         // idem lieuRecherche, pour les clients
+  var cleClient = '';              // contact choisi (email:… / tel:…) ; '' = client saisi à la main
   var compteurPaiements = 0;
 
   /* ── Petits outils ─────────────────────────────────────────────────────── */
@@ -1555,7 +1581,10 @@ function texteEmail_(fiche, numero, pourClient, raison) {
       nom: ((c.prenom ? c.prenom + ' ' : '') + (c.nom || '')).trim(),
       type: fiche.type,
       date: new Date().toISOString(),
-      emailClient: libelleEmail(rep.emailClient)
+      emailClient: libelleEmail(rep.emailClient),
+      // Coordonnées gardées pour proposer ce client à la fiche suivante, même hors ligne.
+      client: { nom: String(c.nom || ''), prenom: String(c.prenom || ''), email: String(c.email || ''),
+        telephone: String(c.telephone || ''), adresse: String(c.adresse || '') }
     });
     ecrireJson(CLE_ENVOYEES, liste.slice(0, MAX_ENVOYEES));
     afficherEnvoyees();
@@ -1854,6 +1883,143 @@ function texteEmail_(fiche, numero, pourClient, raison) {
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
   }
 
+  /* ── Client déjà connu ─────────────────────────────────────────────────── */
+  // Avec réseau : le carnet Google Contacts, lu par le serveur de la fiche (chercherClients) —
+  // jamais Photon ni personne d'autre. Sans réseau, et en complément : les clients des fiches
+  // envoyées depuis ce téléphone et des dossiers ouverts gardés en cache. Tout est au mieux :
+  // en erreur, la saisie reste libre et rien ne s'affiche.
+  var DELAI_FRAPPE_CLIENT_MS = 300;
+  var MAX_PROPOSITIONS_CLIENT = 8;
+
+  function texteClient(v) { return String(v === undefined || v === null ? '' : v).trim(); }
+  function clientPropre(c) {
+    c = c || {};
+    return { nom: texteClient(c.nom), prenom: texteClient(c.prenom), email: texteClient(c.email),
+      telephone: texteClient(c.telephone), adresse: texteClient(c.adresse), cle: texteClient(c.cle) };
+  }
+  // Minuscules sans accents : « dur » trouve « Durand », « hel » trouve « Hélène ».
+  function pourRecherche(t) {
+    return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+  // cle d'un client choisi : son identité (Logique.js) si elle tient à l'email ou au téléphone.
+  function cleDe(c) {
+    var id = identiteClient_(c);
+    return /^(email|tel):/.test(id) ? id : '';
+  }
+  // « 1 rue des Lilas, 69001 Lyon » -> « Lyon » ; sans code postal, le dernier morceau après une virgule.
+  function villeDe(adresse) {
+    var morceaux = String(adresse || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    for (var i = morceaux.length - 1; i >= 0; i--) {
+      var m = /^\d{4,5}\s+(.+)$/.exec(morceaux[i]);
+      if (m) return m[1];
+    }
+    return morceaux.length > 1 ? morceaux[morceaux.length - 1] : '';
+  }
+  // « Prénom NOM — email ou téléphone — ville »
+  function libelleClient(c) {
+    var qui = [c.prenom, c.nom.toUpperCase()].filter(Boolean).join(' ');
+    return [qui, c.email || c.telephone, villeDe(c.adresse)].filter(Boolean).join(' — ');
+  }
+
+  // Les fiches envoyées d'abord (les plus récentes), puis les dossiers ouverts gardés en cache.
+  function clientsLocaux() {
+    var liste = [];
+    lireEnvoyees().forEach(function (x) { if (x.client && typeof x.client === 'object') liste.push(x.client); });
+    var cache = lireJson(CLE_DOSSIERS, null);
+    var dossiers = cache && Array.isArray(cache.dossiers) ? cache.dossiers : [];
+    dossiers.forEach(function (d) { if (d && d.client && typeof d.client === 'object') liste.push(d.client); });
+    return liste.map(clientPropre).filter(function (c) { return c.nom || c.prenom; });
+  }
+
+  function masquerSuggestionsClient() {
+    el('suggestionsClient').innerHTML = '';
+    montrer('suggestionsClient', false);
+  }
+
+  // textContent partout : rien de ce que renvoie le carnet n'est interprété comme du HTML.
+  function afficherSuggestionsClient(texte, distantes) {
+    var cherche = pourRecherche(texte);
+    var locales = clientsLocaux().filter(function (c) {
+      return pourRecherche(c.prenom + ' ' + c.nom + ' ' + c.nom + ' ' + c.prenom).indexOf(cherche) >= 0;
+    });
+    var vus = {};
+    // Le carnet d'abord (plus à jour que ce que le téléphone a gardé), puis les clients locaux.
+    // Dédoublonnage par identité (email, téléphone normalisé, sinon nom + adresse) : une
+    // ancienne cle locale (« C12 ») n'empêche pas de reconnaître le contact du carnet.
+    var items = (distantes || []).map(clientPropre).concat(locales).filter(function (c) {
+      if (!c.nom && !c.prenom) return false;
+      var id = identiteClient_(c);
+      if (vus[id]) return false;
+      vus[id] = true;
+      return true;
+    }).slice(0, MAX_PROPOSITIONS_CLIENT);
+    var ul = el('suggestionsClient');
+    ul.innerHTML = '';
+    items.forEach(function (c) {
+      var li = document.createElement('li');
+      li.textContent = libelleClient(c);
+      // pointerdown, comme pour le lieu : la liste ne disparaît que 400 ms après le blur.
+      li.addEventListener('pointerdown', function (e) { if (e.preventDefault) e.preventDefault(); choisirClient(c); });
+      ul.appendChild(li);
+    });
+    montrer('suggestionsClient', items.length > 0);
+  }
+
+  // Le contact choisi remplit le bloc Client (tout reste modifiable). L'email n'est JAMAIS
+  // tenu pour vérifié : Frédéric le relit avec le client avant de cocher. Passe par maj() :
+  // si la fiche était signée et qu'elle change, les signatures tombent.
+  function choisirClient(c) {
+    el('nom').value = c.nom;
+    el('prenom').value = c.prenom;
+    el('email').value = c.email;
+    el('telephone').value = c.telephone;
+    el('adresse').value = c.adresse;
+    el('emailVerifie').checked = false;
+    cleClient = cleDe(c);
+    clientRecherche++;
+    clearTimeout(clientMinuteur);
+    masquerSuggestionsClient();
+    maj();
+  }
+
+  function champClientActif() {
+    var actif = document.activeElement;
+    return actif === el('nom') || actif === el('prenom');
+  }
+
+  // Écouteur `input` de Nom et Prénom (hors restitution : le bloc est alors masqué). Rien ne
+  // s'affiche si le doigt n'est plus dans Nom ni Prénom.
+  function rechercherClient(champId) {
+    var texte = valeur(champId);
+    clearTimeout(clientMinuteur);
+    var numero = ++clientRecherche;
+    if (choix.type === 'Restitution' || texte.length < 2 || !champClientActif()) { masquerSuggestionsClient(); return; }
+    afficherSuggestionsClient(texte, []);
+    if (!navigator.onLine || !reglagesComplets()) return;
+    clientMinuteur = setTimeout(function () {
+      appelApi('chercherClients', { requete: texte }).then(function (rep) {
+        if (numero !== clientRecherche || choix.type === 'Restitution' || !champClientActif()) return;
+        afficherSuggestionsClient(texte, rep && rep.ok && Array.isArray(rep.clients) ? rep.clients : []);
+      }).catch(function () { /* au mieux : propositions locales, saisie libre */ });
+    }, DELAI_FRAPPE_CLIENT_MS);
+  }
+
+  // Sortie de Nom / Prénom : la recherche en cours est abandonnée ; la liste disparaît 400 ms
+  // plus tard (un toucher sur une proposition passe avant), sauf si l'on est passé à l'autre champ.
+  function quitterChampClient() {
+    clientRecherche++;
+    clearTimeout(clientMinuteur);
+    setTimeout(function () { if (!champClientActif()) masquerSuggestionsClient(); }, 400);
+  }
+
+  // Remise à zéro (fiche neuve) : plus de contact rattaché, plus de recherche en cours.
+  function oublierClient() {
+    cleClient = '';
+    clientRecherche++;
+    clearTimeout(clientMinuteur);
+    masquerSuggestionsClient();
+  }
+
   /* ── Pastilles ─────────────────────────────────────────────────────────── */
   function construirePastilles(conteneur, attribut, liste, cleChoix) {
     var boite = el(conteneur);
@@ -1940,7 +2106,7 @@ function texteEmail_(fiche, numero, pourClient, raison) {
     var client = restitution
       ? { cle: String(dc.cle || ''), nom: String(dc.nom || ''), prenom: String(dc.prenom || ''), email: valeur('email'),
           emailVerifie: el('emailVerifie').checked, telephone: String(dc.telephone || ''), adresse: String(dc.adresse || '') }
-      : { cle: '', nom: valeur('nom'), prenom: valeur('prenom'), email: valeur('email'),
+      : { cle: cleClient, nom: valeur('nom'), prenom: valeur('prenom'), email: valeur('email'),
           emailVerifie: el('emailVerifie').checked, telephone: valeur('telephone'), adresse: valeur('adresse') };
     var payant = choix.statut === 'Payant';
     var offert = choix.statut === 'Offert';
@@ -2027,6 +2193,7 @@ function texteEmail_(fiche, numero, pourClient, raison) {
     montrer('blocEmporte', type === 'SAV');
     montrer('blocDossiers', restitution);
     montrer('blocSaisieClient', !restitution);
+    if (restitution) masquerSuggestionsClient();
     montrer('blocDelai', !restitution);
     montrer('blocLieu', !el('memeAdresse').checked);
     if (el('memeAdresse').checked) masquerSuggestionsLieu();
@@ -2439,6 +2606,7 @@ function texteEmail_(fiche, numero, pourClient, raison) {
     ['nom', 'prenom', 'telephone', 'adresse', 'email', 'objet', 'constat', 'reserves', 'delaiIndicatif',
       'precisionRaison', 'total', 'rdvDate', 'rdvHeure', 'rdvLieu', 'rdvObjet'].forEach(function (id) { el(id).value = ''; });
     remettreLieuAZero();
+    oublierClient();
     el('emailVerifie').checked = false;
     el('objetEmporte').checked = false;
     el('dossier').value = '';
@@ -2496,6 +2664,15 @@ function texteEmail_(fiche, numero, pourClient, raison) {
     // Un email retouché après vérification n'est plus vérifié (écouteur propre au champ :
     // il passe avant celui du document).
     el('email').addEventListener('input', function () { el('emailVerifie').checked = false; });
+    // Client déjà connu : propositions sous Nom / Prénom. Nom, prénom, email ou téléphone
+    // retouchés à la main : la fiche n'est plus rattachée au contact choisi.
+    ['nom', 'prenom'].forEach(function (id) {
+      el(id).addEventListener('input', function () { rechercherClient(id); });
+      el(id).addEventListener('blur', quitterChampClient);
+    });
+    ['nom', 'prenom', 'email', 'telephone'].forEach(function (id) {
+      el(id).addEventListener('input', function () { cleClient = ''; });
+    });
     el('lieuIntervention').addEventListener('input', rechercherLieu);
     el('lieuIntervention').addEventListener('focus', function () { afficherSuggestionsLieu([]); });
     // Différé : un toucher sur une proposition doit arriver avant que la liste disparaisse.
