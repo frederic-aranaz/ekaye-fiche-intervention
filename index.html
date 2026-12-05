@@ -1,0 +1,2565 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Fiche d'intervention EKAYE</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#121514">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Fiche intervention">
+  <!-- iOS ignore les icônes SVG du manifest : sans ce PNG, « Ajouter à l'écran
+       d'accueil » prend une capture de la page comme icône. -->
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="icon" href="icone.svg" type="image/svg+xml">
+  <style>
+    /* Même allure que Découverte EKAYE (c'est la même main qui tient le téléphone),
+       mais accent vert-de-gris au lieu de l'ambre : les deux pages ne doivent pas se
+       confondre d'un coup d'œil, surtout chez un client. */
+    :root {
+      --ek:       #3fa6a0;
+      --ek-dark:  #7fd0c8;
+      --ek-rgb:   63,166,160;
+      --bg:       #121514;
+      --bg-card:  #1a1e1d;
+      --bg-card2: #212625;
+      --text:     #eceeed;
+      --text-2:   #c4d6d2;
+      --text-3:   #86a09b;
+      --border:   rgba(63,166,160,0.25);
+      --borderdiv:rgba(63,166,160,0.14);
+      --ok:       #7fb069;
+      --warn:     #d99b3d;
+      --err:      #cf6b5a;
+      --shadow:   0 2px 12px rgba(0,0,0,0.4), 0 1px 3px rgba(0,0,0,0.3);
+      --r:        12px;
+      --font:     'Segoe UI', system-ui, -apple-system, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    .wrap { max-width: 700px; margin: 0 auto; padding-bottom: 2rem; }
+
+    /* ── Barre du haut ── */
+    .topbar {
+      background: #151a19;
+      padding: 0.8rem 1rem;
+      display: flex; align-items: center; gap: 12px;
+      position: sticky; top: 0; z-index: 10;
+      border-bottom: 1px solid var(--border);
+      box-shadow: 0 2px 16px rgba(0,0,0,0.5);
+      padding-top: max(0.8rem, env(safe-area-inset-top));
+    }
+    .topbar-icon {
+      width: 36px; height: 36px; border-radius: 6px;
+      flex-shrink: 0; font-size: 18px; color: var(--ek-dark);
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(63,166,160,0.15);
+      border: 1px solid rgba(63,166,160,0.3);
+    }
+    .topbar h1  { font-size: 15px; font-weight: 600; color: #d4ece8; }
+    .topbar-sub { font-size: 11px; color: var(--text-3); margin-top: 2px; }
+    .etat-reseau {
+      margin-left: auto; font-size: 10px; font-weight: 700;
+      letter-spacing: 0.04em; text-transform: uppercase;
+      padding: 4px 9px; border-radius: 20px; white-space: nowrap;
+    }
+    .etat-reseau.en-ligne   { color: var(--ok);   background: rgba(127,176,105,0.12); border: 1px solid rgba(127,176,105,0.3); }
+    .etat-reseau.hors-ligne { color: var(--warn); background: rgba(217,155,61,0.12);  border: 1px solid rgba(217,155,61,0.35); }
+
+    /* ── Sections ── */
+    .section {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      margin: 0.9rem 0.75rem;
+      padding: 1rem;
+      box-shadow: var(--shadow);
+    }
+    .sec-title {
+      font-size: 12px; font-weight: 700; color: var(--ek-dark);
+      text-transform: uppercase; letter-spacing: 0.07em;
+      margin-bottom: 0.85rem;
+      display: flex; align-items: center; gap: 7px;
+    }
+
+    /* ── Champs ── */
+    .fb { margin-bottom: 0.85rem; }
+    .fb:last-child { margin-bottom: 0; }
+    .fl {
+      font-size: 12px; color: var(--text-2); margin-bottom: 5px;
+      font-weight: 600; letter-spacing: 0.02em;
+    }
+    .fl .opt { color: var(--text-3); font-weight: 400; }
+    .fv, textarea, select {
+      width: 100%;
+      background: var(--bg-card2);
+      border: 1px solid var(--borderdiv);
+      border-radius: 8px;
+      color: var(--text);
+      /* 16px minimum : en dessous, iOS zoome tout seul au premier tap dans un champ. */
+      font-size: 16px;
+      font-family: var(--font);
+      padding: 0.7rem 0.75rem;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    .fv:focus, textarea:focus, select:focus {
+      outline: none;
+      border-color: rgba(63,166,160,0.55);
+      box-shadow: 0 0 0 2px rgba(63,166,160,0.15);
+    }
+    textarea { min-height: 84px; resize: vertical; line-height: 1.5; }
+    .fv::placeholder, textarea::placeholder { color: #5f716d; }
+    .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+    .aide { font-size: 11.5px; color: var(--text-3); line-height: 1.55; margin-top: 0.4rem; }
+    .oblig { color: var(--ek); }
+
+    /* ── Choix en pastilles : un geste, lisibles sans ouvrir de menu ── */
+    .pills { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+    .pill {
+      flex: 1 1 auto;
+      min-height: 44px;
+      padding: 0.6rem 0.85rem;
+      background: var(--bg-card2);
+      border: 1px solid var(--borderdiv);
+      border-radius: 9px;
+      color: var(--text-2);
+      font-family: var(--font);
+      font-size: 14px;
+      cursor: pointer;
+      text-align: center;
+    }
+    .pill:active { transform: scale(0.98); }
+    .pill.on {
+      background: rgba(63,166,160,0.18);
+      border-color: rgba(63,166,160,0.6);
+      color: var(--ek-dark);
+      font-weight: 600;
+    }
+
+    /* ── Cases à cocher (email vérifié, objet emporté) ── */
+    .case {
+      background: var(--bg-card2);
+      border: 1px solid var(--borderdiv);
+      border-radius: 9px;
+      padding: 0.8rem;
+    }
+    .case label { display: flex; gap: 0.65rem; align-items: flex-start; cursor: pointer; }
+    .case input[type=checkbox] {
+      width: 22px; height: 22px; margin-top: 1px; flex-shrink: 0;
+      accent-color: var(--ek);
+    }
+    .case-txt { font-size: 14px; color: var(--text); line-height: 1.45; }
+
+    /* ── Avertissements dans le formulaire ── */
+    .avert {
+      margin-top: 0.6rem; padding: 0.6rem 0.75rem; border-radius: 8px;
+      font-size: 12.5px; line-height: 1.5;
+      background: rgba(217,155,61,0.12); border: 1px solid rgba(217,155,61,0.4); color: #e8bd77;
+    }
+    .info {
+      margin-top: 0.6rem; padding: 0.6rem 0.75rem; border-radius: 8px;
+      font-size: 12.5px; line-height: 1.5; color: var(--text-2);
+      background: rgba(63,166,160,0.08); border: 1px solid rgba(63,166,160,0.3);
+    }
+
+    /* ── Lieu d'intervention : propositions sous le champ ── */
+    .suggestions-lieu {
+      list-style: none; margin: 4px 0 0; padding: 0;
+      background: var(--bg-card2); border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+    }
+    .suggestions-lieu li {
+      padding: 0.6rem 0.75rem; font-size: 13.5px; color: var(--text); line-height: 1.4; cursor: pointer;
+      border-bottom: 1px solid var(--borderdiv);
+    }
+    .suggestions-lieu li:last-child { border-bottom: none; }
+    .suggestions-lieu li.locale { color: var(--ek-dark); }
+    .suggestions-lieu li:active { background: rgba(63,166,160,0.15); }
+
+    /* ── Paiements ── */
+    .ligne-paiement { display: grid; grid-template-columns: 1fr 1fr 40px; gap: 0.45rem; margin-bottom: 0.45rem; }
+    .ligne-paiement button {
+      background: none; border: 1px solid rgba(207,107,90,0.4); color: var(--err);
+      border-radius: 8px; font-size: 14px; cursor: pointer;
+    }
+    .solde {
+      margin-top: 0.85rem; padding: 0.7rem 0.85rem;
+      background: rgba(63,166,160,0.10);
+      border: 1px solid rgba(63,166,160,0.45);
+      border-radius: 8px;
+      font-size: 13.5px; color: var(--text); line-height: 1.5;
+    }
+    .solde strong { color: var(--ek-dark); }
+    .solde.faux { background: rgba(207,107,90,0.10); border-color: rgba(207,107,90,0.5); color: var(--err); }
+
+    /* ── Mentions ── */
+    .mentions {
+      font-size: 13px; line-height: 1.6; color: var(--text-2);
+      background: var(--bg-card2); border: 1px solid var(--borderdiv);
+      border-radius: 8px; padding: 0.75rem 0.85rem;
+    }
+
+    /* ── Photos (repris de Découverte) ── */
+    .photo-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .photo-btn {
+      flex: 1 1 45%;
+      min-height: 48px;
+      background: var(--bg-card2);
+      border: 1px dashed rgba(63,166,160,0.45);
+      border-radius: 9px;
+      color: var(--text-2);
+      font-family: var(--font);
+      font-size: 14px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 7px;
+    }
+    .photo-btn:active { background: rgba(63,166,160,0.12); }
+    .photo-btn:disabled { opacity: 0.4; cursor: default; }
+    .vignettes { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.7rem; }
+    .vignette {
+      position: relative; width: 84px; height: 84px;
+      border-radius: 8px; overflow: hidden;
+      border: 1px solid var(--border);
+      background: #000;
+    }
+    .vignette img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .vignette button {
+      position: absolute; top: 2px; right: 2px;
+      width: 24px; height: 24px; border-radius: 50%;
+      background: rgba(0,0,0,0.72); border: 1px solid rgba(255,255,255,0.35);
+      color: #fff; font-size: 14px; line-height: 1; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; padding: 0;
+    }
+    .vignette-poids {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      background: rgba(0,0,0,0.66); color: var(--text-2);
+      font-size: 9.5px; text-align: center; padding: 2px 0;
+    }
+    details.aide-heic {
+      margin-top: 0.65rem;
+      border: 1px solid var(--borderdiv);
+      border-radius: 8px;
+      background: rgba(33,38,37,0.6);
+    }
+    details.aide-heic summary {
+      padding: 0.55rem 0.75rem;
+      font-size: 12px; color: var(--text-3);
+      cursor: pointer; list-style: none;
+    }
+    details.aide-heic summary::-webkit-details-marker { display: none; }
+    details.aide-heic[open] summary { color: var(--text-2); border-bottom: 1px solid var(--borderdiv); }
+    .aide-heic-corps { padding: 0.7rem 0.75rem; }
+    .aide-heic-corps p { font-size: 12.5px; color: var(--text-3); line-height: 1.6; margin-bottom: 0.5rem; }
+    .aide-heic-corps p:last-child { margin-bottom: 0; }
+    .aide-heic-corps strong { color: var(--text-2); }
+
+    /* ── Signature (reprise de Découverte) : fond blanc à l'écran, canvas transparent ── */
+    .modale {
+      position: fixed; inset: 0; background: rgba(6,10,9,0.85); z-index: 50;
+      display: flex; align-items: center; justify-content: center; padding: 14px;
+      overflow-y: auto;
+    }
+    .modale[hidden] { display: none; }
+    .modale-carte {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px; width: 100%; max-width: 520px; box-shadow: 0 8px 32px rgba(0,0,0,0.55);
+    }
+    .modale-carte h2 { font-size: 15px; color: #d4ece8; margin-bottom: 4px; }
+    .modale-sous { font-size: 12px; color: var(--text-3); line-height: 1.55; margin-bottom: 14px; }
+    .modale-constat {
+      background: var(--bg-card2); border: 1px solid var(--borderdiv); border-radius: 8px;
+      padding: 0.7rem 0.8rem; margin-bottom: 0.9rem;
+      font-size: 12.5px; color: var(--text-2); line-height: 1.6;
+      max-height: 30vh; overflow-y: auto;
+    }
+    .modale-constat strong { color: var(--text); }
+    /* Le cadre reprend le corps du PDF (htmlFiche_) : titres et photos à l'échelle du cadre. */
+    .modale-constat h1 { font-size: 14px; color: var(--text); margin-bottom: 4px; }
+    .modale-constat h2 { font-size: 12.5px; color: var(--text); margin: 10px 0 2px; }
+    .modale-constat .photo { width: 30%; margin: 2px; border-radius: 4px; }
+    .modale-constat .mentions { font-size: 11.5px; border: 1px solid var(--borderdiv); padding: 6px; border-radius: 6px; }
+    .modale-constat table { width: 100%; margin-top: 8px; }
+    .modale-constat a { color: var(--text); }
+    .sig-zone { position: relative; background: #fff; border-radius: 8px; margin-bottom: 6px; }
+    .sig-zone canvas {
+      display: block; width: 100%; height: 170px; border-radius: 8px;
+      touch-action: none; cursor: crosshair;
+    }
+    .sig-indice {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      color: #a6b2af; font-size: 13px; pointer-events: none;
+    }
+    .sig-zone.tracee .sig-indice { display: none; }
+    .modale-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.9rem; }
+    .modale-actions button { flex: 1 1 auto; min-height: 44px; }
+    .btn-valider {
+      background: linear-gradient(180deg, var(--ek) 0%, #2d827d 100%);
+      border: none; border-radius: 8px; color: #08201e;
+      font-family: var(--font); font-size: 15px; font-weight: 700; cursor: pointer;
+    }
+    .sig-etat { font-size: 12px; line-height: 1.6; margin-top: 0.7rem; color: var(--err); }
+    .sig-apposee {
+      display: flex; align-items: center; gap: 0.7rem;
+      background: rgba(127,176,105,0.1); border: 1px solid rgba(127,176,105,0.35);
+      border-radius: 9px; padding: 0.6rem 0.7rem; margin-top: 0.6rem;
+    }
+    .sig-apposee img {
+      height: 46px; width: auto; max-width: 150px; background: #fff;
+      border-radius: 5px; padding: 2px;
+    }
+    .sig-apposee-txt { flex: 1; font-size: 12.5px; color: var(--text-2); line-height: 1.45; }
+    .sig-apposee-txt strong { color: var(--ok); }
+    .sig-apposee button {
+      background: none; border: 1px solid rgba(207,107,90,0.4); color: var(--err);
+      border-radius: 6px; font-size: 11px; padding: 5px 9px; cursor: pointer;
+      font-family: var(--font); flex-shrink: 0;
+    }
+
+    /* ── Boutons ── */
+    .btn-principal {
+      width: calc(100% - 1.5rem);
+      margin: 0.25rem 0.75rem 0;
+      padding: 1rem;
+      background: linear-gradient(180deg, var(--ek) 0%, #2d827d 100%);
+      border: none; border-radius: var(--r);
+      color: #08201e;
+      font-family: var(--font);
+      font-size: 16px; font-weight: 700;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+    }
+    .btn-principal:active { transform: scale(0.99); }
+    .btn-principal:disabled { opacity: 0.5; cursor: default; }
+    .btn-second {
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text-2);
+      font-family: var(--font);
+      font-size: 13px;
+      padding: 0.55rem 0.9rem;
+      cursor: pointer;
+    }
+
+    /* ── Messages ── */
+    .msg {
+      margin: 0.9rem 0.75rem;
+      padding: 0.9rem 1rem;
+      border-radius: var(--r);
+      font-size: 14px; line-height: 1.5;
+      display: none;
+      scroll-margin-top: 90px;   /* sinon la barre collante du haut le cache */
+    }
+    .msg.ok   { display: block; background: rgba(127,176,105,0.12); border: 1px solid rgba(127,176,105,0.4); color: #a8d18f; }
+    .msg.err  { display: block; background: rgba(207,107,90,0.12);  border: 1px solid rgba(207,107,90,0.4);  color: #e59d8d; }
+    .msg.warn { display: block; background: rgba(217,155,61,0.12);  border: 1px solid rgba(217,155,61,0.4);  color: #e8bd77; }
+
+    /* ── Réglages ── */
+    details.reglages {
+      margin: 1.25rem 0.75rem 0;
+      border: 1px solid var(--borderdiv);
+      border-radius: var(--r);
+      background: rgba(26,30,29,0.6);
+    }
+    details.reglages summary {
+      padding: 0.8rem 1rem;
+      font-size: 12.5px; color: var(--text-3);
+      cursor: pointer; list-style: none;
+    }
+    details.reglages summary::-webkit-details-marker { display: none; }
+    details.reglages[open] summary { border-bottom: 1px solid var(--borderdiv); color: var(--text-2); }
+    .reglages-corps { padding: 1rem; }
+
+    /* ── File d'attente (fiches enregistrées sur le téléphone, pas encore reçues) ── */
+    .file-attente {
+      margin: 0.9rem 0.75rem; padding: 0.75rem 1rem; border-radius: var(--r);
+      display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;
+      background: rgba(217,155,61,0.12); border: 1px solid rgba(217,155,61,0.4); color: #e8bd77;
+      font-size: 14px; font-weight: 600;
+    }
+    .file-attente .btn-second { margin-left: auto; color: #e8bd77; border-color: rgba(217,155,61,0.5); }
+
+    /* ── Dernières fiches ── */
+    .envoyees { list-style: none; }
+    .envoyees li {
+      padding: 0.55rem 0; border-bottom: 1px solid var(--borderdiv);
+      font-size: 13px; line-height: 1.5; color: var(--text-2);
+    }
+    .envoyees li:last-child { border-bottom: none; }
+    .envoyees strong { color: var(--text); }
+    .envoyees .email-ok  { color: var(--ok); }
+    .envoyees .email-non { color: var(--warn); }
+    .bloquee-raison { color: #e59d8d; }
+    .bloquee-actions { display: flex; gap: 0.5rem; margin-top: 0.45rem; }
+
+    .pied {
+      text-align: center; font-size: 11px; color: var(--text-3);
+      margin: 1.2rem 0.75rem 0; padding-bottom: env(safe-area-inset-bottom);
+    }
+  </style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <div class="topbar">
+    <div class="topbar-icon">&#9670;</div>
+    <div>
+      <h1>Fiche d'intervention</h1>
+      <div class="topbar-sub">EKAYE — chez le client</div>
+    </div>
+    <div class="etat-reseau en-ligne" id="etatReseau">en ligne</div>
+  </div>
+
+  <div class="msg" id="message"></div>
+
+  <!-- Fiches signées enregistrées sur le téléphone, pas encore reçues par le serveur. -->
+  <div class="file-attente" id="blocFileAttente" style="display:none">
+    <span id="etatFileAttente"></span>
+    <button type="button" class="btn-second" id="btnRenvoyer" onclick="renvoyerMaintenant()">Renvoyer maintenant</button>
+  </div>
+
+  <!-- Fiches refusées par le serveur (refus métier) : elles ne repartent plus seules. -->
+  <div class="section" id="sectionBloquees" style="display:none">
+    <div class="sec-title">&#9888; Fiches bloquées</div>
+    <div class="aide" style="margin: -0.4rem 0 0.4rem">Refusées par le serveur : elles restent sur le téléphone
+      et ne repartent pas d'elles-mêmes. Corrigez la cause (réglages, dossier…), puis « Réessayer ».</div>
+    <ul class="envoyees" id="listeBloquees"></ul>
+  </div>
+
+  <!-- ── Type ── -->
+  <div class="section">
+    <div class="sec-title">&#128295; Type d'intervention</div>
+    <div class="pills" id="pillsType"></div>
+    <div class="fb case" id="blocEmporte" style="display:none; margin-top:0.75rem">
+      <label>
+        <input type="checkbox" id="objetEmporte">
+        <span class="case-txt">J'emporte l'objet
+          <span style="color:var(--text-3)">(la fiche vaut alors décharge, jusqu'à la restitution)</span></span>
+      </label>
+    </div>
+  </div>
+
+  <!-- ── Client ── -->
+  <div class="section">
+    <div class="sec-title">&#128100; Client</div>
+
+    <!-- Restitution : on ne saisit pas le client, on choisit le dossier d'origine
+         (une décharge pas encore clôturée) et le client en est repris. -->
+    <div id="blocDossiers" style="display:none">
+      <div class="fb">
+        <div class="fl">Dossier d'origine <span class="oblig">*</span></div>
+        <select id="dossier"></select>
+        <div class="aide" id="etatDossiers"></div>
+        <div class="info" id="infoDossier" style="display:none"></div>
+      </div>
+    </div>
+
+    <div id="blocSaisieClient">
+      <div class="aide" style="margin:0 0 0.75rem">Nouvelle intervention : client saisi ici.</div>
+      <div class="duo">
+        <div class="fb">
+          <div class="fl">Nom <span class="oblig">*</span></div>
+          <input type="text" class="fv" id="nom" autocapitalize="words" autocomplete="off">
+        </div>
+        <div class="fb">
+          <div class="fl">Prénom</div>
+          <input type="text" class="fv" id="prenom" autocapitalize="words" autocomplete="off">
+        </div>
+      </div>
+      <div class="fb">
+        <div class="fl">Téléphone</div>
+        <input type="tel" class="fv" id="telephone" autocomplete="off">
+      </div>
+      <div class="fb">
+        <div class="fl">Adresse</div>
+        <input type="text" class="fv" id="adresse" autocomplete="off">
+      </div>
+    </div>
+
+    <div class="fb">
+      <div class="fl">Email <span class="opt">— le PDF signé y part</span></div>
+      <input type="email" class="fv" id="email" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+    </div>
+    <!-- Une faute dans l'email, et le client ne reçoit jamais sa fiche sans que personne
+         ne le sache. On le relit à voix haute, avec lui, et on coche. -->
+    <div class="case">
+      <label>
+        <input type="checkbox" id="emailVerifie">
+        <span class="case-txt">Email vérifié avec le client
+          <span style="color:var(--text-3)">(relu à voix haute)</span></span>
+      </label>
+    </div>
+    <div class="avert" id="avertEmail"></div>
+  </div>
+
+  <!-- ── Lieu d'intervention ── -->
+  <!-- Pas toujours chez le client (résidence secondaire, travail, un proche), et une
+       restitution peut se faire ailleurs que l'enlèvement. Saisie aidée par Photon
+       (OpenStreetMap) avec réseau ; sans réseau, saisie libre et position GPS brute. -->
+  <div class="section" id="sectionLieu">
+    <div class="sec-title">&#128205; Lieu d'intervention</div>
+    <div class="case">
+      <label>
+        <input type="checkbox" id="memeAdresse" checked>
+        <span class="case-txt">Même adresse que le client</span>
+      </label>
+    </div>
+    <div id="blocLieu" style="display:none; margin-top:0.75rem">
+      <div class="fb">
+        <div class="fl">Adresse du lieu</div>
+        <input type="text" class="fv" id="lieuIntervention" autocomplete="off" autocapitalize="sentences"
+               placeholder="ex. 8 quai Saint-Vincent, 69001 Lyon">
+        <ul class="suggestions-lieu" id="suggestionsLieu" style="display:none"></ul>
+      </div>
+      <button type="button" class="btn-second" id="btnMaPosition" onclick="maPosition()">&#128205; Ma position</button>
+      <div class="aide" id="etatLieu"></div>
+    </div>
+  </div>
+
+  <!-- ── Intervention ── -->
+  <div class="section">
+    <div class="sec-title">&#128221; L'intervention</div>
+    <div class="fb">
+      <div class="fl">Date</div>
+      <input type="date" class="fv" id="date">
+    </div>
+    <div class="fb">
+      <div class="fl">Objet(s) <span class="oblig">*</span></div>
+      <textarea id="objet" placeholder="ex. Suspension Tiffany, 45 cm"></textarea>
+    </div>
+    <div class="fb">
+      <div class="fl" id="libelleConstat">État constaté / travail à faire</div>
+      <textarea id="constat"></textarea>
+    </div>
+    <div class="fb">
+      <div class="fl">Réserves du client <span class="opt">— facultatif</span></div>
+      <textarea id="reserves"></textarea>
+    </div>
+    <div class="fb" id="blocDelai">
+      <div class="fl">Délai indicatif <span class="opt">— facultatif</span></div>
+      <input type="text" class="fv" id="delaiIndicatif" placeholder="ex. 3 à 4 semaines">
+    </div>
+  </div>
+
+  <!-- ── Photos (repris de Découverte) ──
+       Deux boutons : « prendre une photo » ouvre l'appareil du premier coup (`capture`),
+       l'autre laisse le système proposer galerie, fichiers et Drive. -->
+  <div class="section">
+    <div class="sec-title">&#128247; Photos <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--text-3);font-size:11px">— état de l'objet</span></div>
+
+    <div class="photo-actions">
+      <button type="button" class="photo-btn" id="btnAppareil" onclick="ouvrirAppareil()">
+        &#128247; Prendre une photo
+      </button>
+      <button type="button" class="photo-btn" id="btnGalerie" onclick="ouvrirGalerie()">
+        &#128193; Choisir une image
+      </button>
+    </div>
+
+    <input type="file" id="fichierAppareil" accept="image/*" capture="environment" style="display:none">
+    <input type="file" id="fichierGalerie" accept="image/*" multiple style="display:none">
+
+    <div class="vignettes" id="vignettes"></div>
+    <div class="aide" id="aidePhotos">Jusqu'à 6 photos. Elles figurent sur le PDF signé.</div>
+
+    <details class="aide-heic">
+      <summary>Une photo est refusée « format HEIC » ?</summary>
+      <div class="aide-heic-corps">
+        <p>Le HEIC est le format d'origine de beaucoup de téléphones. Les navigateurs
+        Android ne savent pas l'ouvrir. Le réglage se fait une fois pour toutes :</p>
+        <p><strong>Android (Samsung)</strong> — Appareil photo → ⚙ Paramètres →
+        <em>Formats avancés</em> → désactiver <em>Photos HEIF</em>.</p>
+        <p><strong>iPhone</strong> — Réglages → Appareil photo → Formats →
+        <em>Le plus compatible</em>.</p>
+        <p>En dépannage immédiat : le bouton <em>Prendre une photo</em> ci-dessus donne
+        le plus souvent du JPEG, même quand la galerie est en HEIC.</p>
+      </div>
+    </details>
+  </div>
+
+  <!-- ── Finances ── -->
+  <div class="section">
+    <div class="sec-title">&#128182; Finances</div>
+    <div class="fb">
+      <div class="fl">Statut <span class="oblig">*</span></div>
+      <div class="pills" id="pillsStatut"></div>
+    </div>
+
+    <div id="blocRaison" style="display:none">
+      <div class="fb">
+        <div class="fl">Raison <span class="oblig">*</span></div>
+        <div class="pills" id="pillsRaison"></div>
+      </div>
+      <div class="fb" id="blocPrecision" style="display:none">
+        <div class="fl">Précision <span class="oblig">*</span></div>
+        <input type="text" class="fv" id="precisionRaison">
+      </div>
+    </div>
+
+    <div id="blocPayant" style="display:none">
+      <div class="fb">
+        <div class="fl">Total (€) <span class="oblig">*</span></div>
+        <input type="text" class="fv" id="total" inputmode="decimal" placeholder="ex. 120,00">
+        <div class="aide" id="soldeDossier" style="display:none"></div>
+      </div>
+      <div class="fb">
+        <div class="fl">Règlement <span class="oblig">*</span></div>
+        <div class="pills" id="pillsReglement"></div>
+      </div>
+      <div class="fb" id="blocPaiements" style="display:none">
+        <div class="fl">Paiements reçus</div>
+        <div id="paiements"></div>
+        <button type="button" class="btn-second" id="btnAjouterPaiement" onclick="ajouterLignePaiement()">+ Ajouter un paiement</button>
+      </div>
+      <div class="solde" id="resteFinances"></div>
+    </div>
+  </div>
+
+  <!-- ── Prochain rendez-vous ── -->
+  <div class="section">
+    <div class="sec-title">&#128197; Prochain rendez-vous <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--text-3);font-size:11px">— facultatif</span></div>
+    <div class="duo">
+      <div class="fb">
+        <div class="fl">Date</div>
+        <input type="date" class="fv" id="rdvDate">
+      </div>
+      <div class="fb">
+        <div class="fl">Heure</div>
+        <input type="time" class="fv" id="rdvHeure" step="300">
+      </div>
+    </div>
+    <div class="fb">
+      <div class="fl">Lieu</div>
+      <input type="text" class="fv" id="rdvLieu">
+    </div>
+    <div class="fb">
+      <div class="fl">Objet</div>
+      <input type="text" class="fv" id="rdvObjet" placeholder="ex. Restitution, repose, suivi">
+    </div>
+    <div class="aide">Laisser la date vide s'il n'y a pas de rendez-vous. Il figure sur le PDF.</div>
+  </div>
+
+  <!-- ── Mentions : AVANT les signatures, on signe ce qu'on a lu ── -->
+  <div class="section" id="blocMentions" style="display:none">
+    <div class="sec-title" id="titreMentions">&#128220; Mentions</div>
+    <p class="mentions" id="texteMentions"></p>
+  </div>
+
+  <!-- ── Signatures ── -->
+  <div class="section" id="sectionSignatures">
+    <div class="sec-title">&#9997; Signatures</div>
+    <div class="fb">
+      <div class="fl">Le client <span class="oblig">*</span></div>
+      <button type="button" class="photo-btn" style="width:100%" id="btnSigner-client" onclick="ouvrirSignature('client')">
+        &#9997; Faire signer le client
+      </button>
+      <div id="sigApposee-client"></div>
+    </div>
+    <div class="fb">
+      <div class="fl">Frédéric — EKAYE <span class="oblig">*</span></div>
+      <button type="button" class="photo-btn" style="width:100%" id="btnSigner-frederic" onclick="ouvrirSignature('frederic')">
+        &#9997; Signer (Frédéric)
+      </button>
+      <div id="sigApposee-frederic"></div>
+    </div>
+  </div>
+
+  <button type="button" class="btn-principal" id="btnEnvoyer" onclick="envoyer()" disabled>
+    Envoyer la fiche
+  </button>
+  <div class="aide" id="aideEnvoyer" style="text-align:center; margin: 0.5rem 0.75rem 0"></div>
+
+  <!-- ── Dernières fiches reçues par le serveur (numéro, email client parti ou non) ── -->
+  <div class="section" id="sectionEnvoyees" style="display:none">
+    <div class="sec-title">&#128203; Dernières fiches</div>
+    <ul class="envoyees" id="listeEnvoyees"></ul>
+  </div>
+
+  <!-- ── Pavé de signature (un seul, pour les deux signataires) ── -->
+  <div class="modale" id="modaleSignature" hidden>
+    <div class="modale-carte">
+      <h2 id="sigTitre">Signature</h2>
+      <p class="modale-sous" id="sigSous"></p>
+
+      <div class="modale-constat" id="sigConstat"></div>
+
+      <div class="fb" id="blocSigNom">
+        <div class="fl">Nom du signataire <span class="oblig">*</span></div>
+        <input type="text" class="fv" id="sigNom" autocapitalize="words" autocomplete="off">
+      </div>
+
+      <div class="sig-zone" id="sigZone">
+        <canvas id="sigCanvas"></canvas>
+        <span class="sig-indice">Signez ici avec le doigt</span>
+      </div>
+
+      <div class="modale-actions">
+        <button type="button" class="btn-second" onclick="effacerSignature()">Effacer</button>
+        <button type="button" class="btn-second" onclick="fermerSignature()">Annuler</button>
+        <button type="button" class="btn-valider" id="btnValiderSignature" onclick="validerSignature()">Valider</button>
+      </div>
+      <div class="sig-etat" id="sigEtat"></div>
+    </div>
+  </div>
+
+  <!-- ── Réglages : l'adresse /exec et la clé ne sont JAMAIS dans le source publié ── -->
+  <details class="reglages">
+    <summary>&#9881; Réglages de l'appareil</summary>
+    <div class="reglages-corps">
+      <div class="fb">
+        <div class="fl">Adresse de l'application (URL /exec)</div>
+        <input type="text" class="fv" id="reglageUrl" autocapitalize="off" autocorrect="off" spellcheck="false">
+      </div>
+      <!-- Un vrai champ, jamais window.prompt : le clavier n'y met pas de majuscule
+           au premier caractère (leçon de Découverte). -->
+      <div class="fb">
+        <div class="fl">Clé d'accès</div>
+        <input type="text" class="fv" id="reglageCle" autocapitalize="off" autocorrect="off"
+               autocomplete="off" spellcheck="false" placeholder="Laisser vide pour garder la clé enregistrée">
+        <div class="aide" id="etatCle"></div>
+      </div>
+      <div class="fb">
+        <button type="button" class="btn-second" id="btnSauverReglages" onclick="sauverReglages()">Enregistrer les réglages</button>
+        <div class="aide" id="etatReglages"></div>
+      </div>
+    </div>
+  </details>
+
+  <div class="pied" id="versionPage">Page v2 · Script @?</div>
+
+</div>
+
+<!-- Logique.js recopié TEL QUEL (même code que le serveur). Le banc « logique identique »
+     échoue dès que les deux copies divergent : on ne retouche jamais ce bloc à la main. -->
+<script id="logique">
+/**
+ * Fiche d'intervention EKAYE — logique pure.
+ *
+ * Aucun service Apps Script, aucune API node : ce fichier tourne sous `vm` pour les tests
+ * et sera recopié tel quel dans la page téléphone. JS navigateur simple, `const`/`function`
+ * au niveau racine.
+ */
+
+const TYPES_INTERVENTION = ['Enlèvement', 'Livraison / pose', 'SAV', 'Intervention', 'Restitution'];
+const STATUTS_FINANCIERS = ['Compris', 'Offert', 'Payant'];
+const RAISONS_OFFERT = ['SAV', 'Suivi', 'Geste commercial', 'Autre'];
+const REGLEMENTS = ['Sur place', 'Plus tard', 'Acompte'];
+const MODES_PAIEMENT = ['CB', 'Espèces', 'Chèque', 'Stripe', 'PayPal', 'Qonto'];
+const MAX_PHOTOS = 6;
+const VERSION_MENTIONS = '1';
+
+const MENTIONS_DECHARGE =
+  'L\'objet décrit ci-dessus est confié à EKAYE pour le travail indiqué. Son état a été constaté ' +
+  'ensemble et photographié ce jour ; les défauts relevés existaient avant la prise en charge. ' +
+  'EKAYE en prend soin pendant qu\'il est sous sa garde. Les éléments d\'origine déjà fragiles ' +
+  '(verres anciens, soudures, câblage d\'époque) peuvent ne pas supporter l\'intervention : le ' +
+  'cas échéant, le client en est informé avant toute suite. Le délai est indicatif. Un objet non ' +
+  'récupéré dans les 3 mois suivant l\'avis de fin de travaux fera l\'objet d\'une relance écrite.';
+
+const MENTIONS_RESTITUTION =
+  'Je confirme avoir récupéré l\'objet décrit ci-dessus, l\'avoir examiné avec Frédéric, et qu\'il ' +
+  'correspond au travail décrit. Les réserves éventuelles sont notées sur cette fiche.';
+
+/** « 43,50 » -> 43.5 ; vide -> null ; illisible ou négatif -> Error. */
+function montant_(texte) {
+  if (texte === null || texte === undefined) return null;
+  if (typeof texte === 'number') {
+    if (!isFinite(texte) || texte < 0) throw new Error('Montant invalide : ' + texte);
+    return texte;
+  }
+  const brut = String(texte).replace(/\s/g, '').replace(',', '.');
+  if (brut === '') return null;
+  if (!/^-?\d+(\.\d+)?$/.test(brut)) throw new Error('Montant illisible : « ' + texte + ' »');
+  const valeur = parseFloat(brut);
+  if (valeur < 0) throw new Error('Montant négatif refusé : « ' + texte + ' »');
+  return valeur;
+}
+
+function centimes_(valeur) {
+  return Math.round(valeur * 100);
+}
+
+function vide_(valeur) {
+  return valeur === undefined || valeur === null || String(valeur).trim() === '';
+}
+
+function sommePaiements_(fiche) {
+  const liste = fiche.paiements || [];
+  let somme = 0;
+  for (let i = 0; i < liste.length; i++) somme += centimes_(montant_(liste[i].montant) || 0);
+  return somme / 100;
+}
+
+/** Une seule adresse email, de forme simple nom@domaine.ext (ni espace, ni virgule, ni point-virgule). */
+function emailValide_(texte) {
+  return /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>".]+$/.test(String(texte === undefined || texte === null ? '' : texte));
+}
+
+/** Lève une Error en français si la fiche est inacceptable ; sinon { ok: true }. */
+function validerFiche_(fiche, dossiersOuverts) {
+  if (!fiche || typeof fiche !== 'object') throw new Error('Fiche absente.');
+  if (TYPES_INTERVENTION.indexOf(fiche.type) < 0) throw new Error('Type d\'intervention inconnu : « ' + fiche.type + ' ».');
+  if (!fiche.client || vide_(fiche.client.nom)) throw new Error('Le nom du client est obligatoire.');
+  if (!vide_(fiche.client.email) && !emailValide_(fiche.client.email)) throw new Error('Email client invalide.');
+
+  if (fiche.type === 'Restitution') {
+    if (vide_(fiche.dossier)) throw new Error('Une restitution doit renvoyer à un dossier d\'origine.');
+    if ((dossiersOuverts || []).indexOf(fiche.dossier) < 0) {
+      throw new Error('Le dossier ' + fiche.dossier + ' n\'est pas ouvert (inconnu ou déjà clôturé).');
+    }
+  }
+
+  if (fiche.photos !== undefined && fiche.photos !== null) {
+    if (!Array.isArray(fiche.photos)) throw new Error('Photos : liste attendue.');
+    for (let i = 0; i < fiche.photos.length; i++) {
+      if (!fiche.photos[i] || vide_(fiche.photos[i].donnees)) throw new Error('La photo ' + (i + 1) + ' est vide.');
+    }
+  }
+  if ((fiche.photos || []).length > MAX_PHOTOS) throw new Error('Six photos au plus par fiche.');
+
+  if (STATUTS_FINANCIERS.indexOf(fiche.statut) < 0) throw new Error('Statut financier inconnu : « ' + fiche.statut + ' ».');
+
+  if (fiche.statut === 'Offert') {
+    if (RAISONS_OFFERT.indexOf(fiche.raisonOffert) < 0) throw new Error('Une prestation offerte exige une raison.');
+    if (fiche.raisonOffert === 'Autre' && vide_(fiche.precisionRaison)) {
+      throw new Error('La raison « Autre » demande une précision.');
+    }
+  }
+
+  if (fiche.statut === 'Payant') {
+    const total = montant_(fiche.total);
+    if (total === null || total <= 0) throw new Error('Une prestation payante exige un total supérieur à zéro.');
+    if (REGLEMENTS.indexOf(fiche.reglement) < 0) throw new Error('Mode de règlement manquant ou inconnu.');
+    if (fiche.reglement !== 'Plus tard') {
+      const paiements = fiche.paiements || [];
+      if (paiements.length === 0) throw new Error('Aucun paiement saisi pour un règlement « ' + fiche.reglement + ' ».');
+      for (let i = 0; i < paiements.length; i++) {
+        if (MODES_PAIEMENT.indexOf(paiements[i].mode) < 0) throw new Error('Mode de paiement inconnu : « ' + paiements[i].mode + ' ».');
+        const m = montant_(paiements[i].montant);
+        if (m === null || m <= 0) throw new Error('Montant de paiement manquant.');
+      }
+      const somme = centimes_(sommePaiements_(fiche));
+      const centTotal = centimes_(total);
+      if (fiche.reglement === 'Sur place' && somme !== centTotal) {
+        throw new Error('Les paiements (' + somme / 100 + ') doivent égaler le total (' + total + ') pour un règlement sur place.');
+      }
+      if (fiche.reglement === 'Acompte' && somme > centTotal) {
+        throw new Error('L\'acompte (' + somme / 100 + ') dépasse le total (' + total + ').');
+      }
+    }
+  }
+
+  if (fiche.lieuGps !== undefined && fiche.lieuGps !== null) {
+    const g = fiche.lieuGps;
+    const coordonnee = function (v, borne) { return typeof v === 'number' && isFinite(v) && v >= -borne && v <= borne; };
+    if (typeof g !== 'object' || !coordonnee(g.lat, 90) || !coordonnee(g.lon, 180)) throw new Error('Position GPS invalide.');
+  }
+
+  if (vide_(fiche.objet)) throw new Error('Décrivez l\'objet.');
+
+  const sc = fiche.signatureClient;
+  if (!sc || vide_(sc.donnees)) throw new Error('Signature du client manquante.');
+  if (vide_(sc.signePar)) throw new Error('Nom de la personne qui signe manquant.');
+  if (!fiche.signatureFrederic || vide_(fiche.signatureFrederic.donnees)) throw new Error('Signature de Frédéric manquante.');
+
+  return { ok: true };
+}
+
+/** Vrai si la fiche vaut décharge : Enlèvement, ou SAV avec objet emporté (true strict). */
+function estDecharge_(fiche) {
+  return !!fiche && (fiche.type === 'Enlèvement' || (fiche.type === 'SAV' && fiche.objetEmporte === true));
+}
+
+/** INT-AAAA-NNN suivant pour l'année, parmi les numéros existants. */
+function numeroSuivant_(annee, numerosExistants) {
+  const motif = new RegExp('^INT-' + annee + '-(\\d{3,})$');
+  let max = 0;
+  const liste = numerosExistants || [];
+  for (let i = 0; i < liste.length; i++) {
+    const m = motif.exec(String(liste[i]));
+    if (m) max = Math.max(max, parseInt(m[1], 10));
+  }
+  const n = String(max + 1);
+  return 'INT-' + annee + '-' + ('000' + n).slice(-Math.max(3, n.length));
+}
+
+/** { total, encaisse, reste } — Compris/Offert : tout à 0 ; Plus tard : encaissé 0. */
+function finances_(fiche) {
+  if (fiche.statut !== 'Payant') return { total: 0, encaisse: 0, reste: 0 };
+  const total = montant_(fiche.total) || 0;
+  const encaisse = fiche.reglement === 'Plus tard' ? 0 : sommePaiements_(fiche);
+  return { total: total, encaisse: encaisse, reste: Math.round((total - encaisse) * 100) / 100 };
+}
+
+/**
+ * Où l'intervention a lieu : le lieu saisi ; sinon l'adresse du client ; sinon la position
+ * GPS (« Position GPS : lat, lon » à 5 décimales, ~1 m) ; sinon ''.
+ */
+function lieuEffectif_(fiche) {
+  const f = fiche || {};
+  if (!vide_(f.lieuIntervention)) return String(f.lieuIntervention).trim();
+  const adresse = (f.client || {}).adresse;
+  if (!vide_(adresse)) return String(adresse).trim();
+  if (f.lieuGps) return 'Position GPS : ' + Number(f.lieuGps.lat).toFixed(5) + ', ' + Number(f.lieuGps.lon).toFixed(5);
+  return '';
+}
+
+/** Lien Google Maps du lieu : les coordonnées si on les a, sinon une recherche de l'adresse. */
+function lienCarte_(fiche) {
+  const f = fiche || {};
+  if (f.lieuGps) return 'https://www.google.com/maps?q=' + Number(f.lieuGps.lat).toFixed(6) + ',' + Number(f.lieuGps.lon).toFixed(6);
+  const lieu = lieuEffectif_(f);
+  return lieu ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(lieu) : '';
+}
+
+/** Ligne « Lieu d'intervention » du PDF : seulement si le lieu n'est pas l'adresse du client, ou s'il y a un GPS. */
+function ligneLieu_(fiche) {
+  const lieu = lieuEffectif_(fiche);
+  const adresse = String((fiche.client || {}).adresse || '').trim();
+  if (!lieu || (lieu === adresse && !fiche.lieuGps)) return '';
+  return '<p>Lieu d\'intervention : ' + esc_(lieu) + ' — <a href="' + esc_(lienCarte_(fiche)) + '">voir sur la carte</a></p>';
+}
+
+function esc_(valeur) {
+  return String(valeur === undefined || valeur === null ? '' : valeur)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function euros_(n) {
+  return (Math.round(n * 100) / 100).toFixed(2).replace('.', ',') + ' €';
+}
+
+/** Date lisible JJ/MM/AAAA (jour de Paris). Date seule « AAAA-MM-JJ » : lue telle quelle. */
+function dateFr_(iso) {
+  const texte = String(iso === undefined || iso === null ? '' : iso);
+  const seule = /^(\d{4})-(\d{2})-(\d{2})$/.exec(texte);
+  if (seule) return seule[3] + '/' + seule[2] + '/' + seule[1];
+  const d = new Date(texte);
+  if (isNaN(d.getTime())) return texte;
+  try {
+    const p = {};
+    new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' })
+      .formatToParts(d).forEach(function (x) { p[x.type] = x.value; });
+    return p.day + '/' + p.month + '/' + p.year;
+  } catch (e) {
+    return texte.slice(8, 10) + '/' + texte.slice(5, 7) + '/' + texte.slice(0, 4);
+  }
+}
+
+/** « 2026-12-05 10:30 » (horodatage du serveur, heure de Paris) -> « 05/12/2026 10:30 » ; sinon tel quel. */
+function dateHeureFr_(texte) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(String(texte === undefined || texte === null ? '' : texte));
+  return m ? m[3] + '/' + m[2] + '/' + m[1] + ' ' + m[4] + ':' + m[5] : String(texte || '');
+}
+
+function ligneFinances_(fiche) {
+  if (fiche.statut === 'Compris') return 'Prestation comprise dans le prix de l\'objet.';
+  if (fiche.statut === 'Offert') {
+    return 'Prestation offerte (' + (fiche.raisonOffert || '') +
+      (fiche.precisionRaison ? ' — ' + fiche.precisionRaison : '') + ').';
+  }
+  const f = finances_(fiche);
+  let ligne = 'Total : ' + euros_(f.total) + ' — encaissé : ' + euros_(f.encaisse) + ' — reste à régler : ' + euros_(f.reste) + '.';
+  const paiements = fiche.paiements || [];
+  if (fiche.reglement !== 'Plus tard' && paiements.length) {
+    ligne += ' Règlement : ' + paiements.map(function (p) { return p.mode + ' ' + euros_(montant_(p.montant)); }).join(', ') + '.';
+  }
+  return ligne;
+}
+
+/**
+ * HTML du PDF. signatures = { client, frederic } (data URL ou URL ; absente = pas d'image).
+ * meta (facultatif, PDF seulement) = { recueLe: 'AAAA-MM-JJ HH:MM', idEnvoi } : pied de page
+ * « Reçue le … · Envoi … · Mentions v… ». Absent dans le cadre de signature de la page.
+ */
+function htmlFiche_(fiche, numero, photosUrls, signatures, meta) {
+  const client = fiche.client || {};
+  const restitution = fiche.type === 'Restitution';
+  const mentions = estDecharge_(fiche) ? MENTIONS_DECHARGE : (restitution ? MENTIONS_RESTITUTION : '');
+  const sigs = signatures || {};
+  const imageSig = function (src, alt) {
+    return vide_(src) ? '' : '<img class="sig" src="' + esc_(src) + '" alt="' + esc_(alt) + '">';
+  };
+  const rdv = fiche.rdv;
+  const pied = meta
+    ? '<p class="pied">Reçue le ' + esc_(dateHeureFr_(meta.recueLe)) + ' · Envoi ' + esc_(meta.idEnvoi) +
+      ' · Mentions v' + esc_(VERSION_MENTIONS) + '</p>'
+    : '';
+  const photos = (photosUrls || []).map(function (u) {
+    return '<img class="photo" src="' + esc_(u) + '" alt="Photo">';
+  }).join('');
+  const bloc = function (titre, texte) {
+    return texte ? '<h2>' + esc_(titre) + '</h2><p>' + esc_(texte) + '</p>' : '';
+  };
+  return '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Fiche ' + esc_(numero) + '</title>' +
+    '<style>body{font-family:Arial,sans-serif;font-size:12px;color:#222;margin:24px}h1{font-size:18px}' +
+    'h2{font-size:13px;margin:14px 0 4px}.photo{width:30%;margin:4px}.sig{height:70px;border-bottom:1px solid #999}' +
+    '.mentions{font-size:11px;color:#444;border:1px solid #ccc;padding:8px}.pied{font-size:10px;color:#666;margin-top:16px}' +
+    '</style></head><body>' +
+    '<h1>EKAYE — Fiche d\'intervention ' + esc_(numero) + '</h1>' +
+    '<p><strong>' + esc_(fiche.type) + '</strong> — ' + esc_(dateFr_(fiche.date)) + '</p>' +
+    (restitution ? '<p>Dossier d\'origine : ' + esc_(fiche.dossier) + '</p>' : '') +
+    '<h2>Client</h2><p>' + esc_((client.prenom ? client.prenom + ' ' : '') + (client.nom || '')) +
+    (client.adresse ? '<br>' + esc_(client.adresse) : '') +
+    (client.telephone ? '<br>' + esc_(client.telephone) : '') +
+    (client.email ? '<br>' + esc_(client.email) : '') + '</p>' +
+    ligneLieu_(fiche) +
+    bloc('Objet', fiche.objet) +
+    bloc(restitution ? 'Travail réalisé' : 'État constaté / travail', fiche.constat) +
+    bloc('Réserves', fiche.reserves) +
+    bloc('Délai indicatif', fiche.delaiIndicatif) +
+    (rdv ? bloc('Rendez-vous', [rdv.date ? dateFr_(rdv.date) : '', rdv.heure, rdv.lieu, rdv.objet].filter(Boolean).join(' — ')) : '') +
+    bloc('Finances', ligneFinances_(fiche)) +
+    (photos ? '<h2>Photos</h2><div>' + photos + '</div>' : '') +
+    (mentions ? '<h2>Mentions</h2><p class="mentions">' + esc_(mentions) + '</p>' : '') +
+    '<table width="100%"><tr><td><p>Le client : ' + esc_((fiche.signatureClient || {}).signePar) + '</p>' +
+    imageSig(sigs.client, 'Signature du client') + '</td>' +
+    '<td><p>Frédéric — EKAYE</p>' + imageSig(sigs.frederic, 'Signature de Frédéric') + '</td></tr></table>' +
+    pied +
+    '</body></html>';
+}
+
+/**
+ * { objet, corps } de l'email au client (pourClient) ou à Frédéric.
+ * raison (email à Frédéric) : pourquoi le client n'a rien reçu ; '' = il l'a reçue. Absente,
+ * elle se déduit de la fiche : pas d'email, ou email non vérifié avec le client.
+ */
+function texteEmail_(fiche, numero, pourClient, raison) {
+  const client = fiche.client || {};
+  const f = finances_(fiche);
+  const resteDu = f.reste > 0 ? '\nReste à régler : ' + euros_(f.reste) + '.' : '';
+  if (pourClient) {
+    return {
+      objet: 'Votre fiche d\'intervention ' + numero + ' — EKAYE',
+      corps: 'Bonjour ' + (client.prenom || client.nom || '') + ',\n\n' +
+        'Vous trouverez ci-joint la fiche d\'intervention ' + numero + ' (' + fiche.type + ') signée ce jour.' +
+        resteDu + '\n\nCordialement,\nFrédéric — EKAYE'
+    };
+  }
+  let pourquoi = raison;
+  if (pourquoi === undefined || pourquoi === null) {
+    pourquoi = vide_(client.email) ? 'le client n\'a pas d\'email'
+      : (client.emailVerifie !== true ? 'email non vérifié avec le client' : '');
+  }
+  return {
+    objet: 'Fiche ' + numero + ' — ' + (client.nom || '') + ' — ' + fiche.type,
+    corps: 'Fiche ' + numero + ' (' + fiche.type + ') pour ' +
+      ((client.prenom ? client.prenom + ' ' : '') + (client.nom || '')) + '.\n' +
+      'Objet : ' + (fiche.objet || '') + '\n' + ligneFinances_(fiche) +
+      (pourquoi ? '\nAttention : ' + pourquoi + ', la fiche ne lui a pas été envoyée.' : '') +
+      '\nPDF en pièce jointe.'
+  };
+}
+</script>
+
+<script>
+  /* ── Configuration ─────────────────────────────────────────────────────── */
+  // À monter avec chaque publication : c'est le seul moyen, depuis le téléphone, de
+  // savoir s'il sert encore l'ancienne page.
+  var VERSION_PAGE = 'v3';
+
+  // { url, cle } — saisis une fois par appareil. La page est publique : rien de tout
+  // cela n'est écrit dans son code.
+  var CLE_REGLAGES = 'ekaye_fiche_reglages';
+  var REPONSE_ILLISIBLE = "Réponse du serveur illisible, la fiche n'est pas partie.";
+  var FICHE_CHANGEE = 'La fiche a changé : faites signer à nouveau.';
+  // Compte Gmail : …/macros/s/<id>/exec ; compte Google Workspace : …/a/macros/<domaine>/s/<id>/exec.
+  var MOTIF_URL_EXEC = /^https:\/\/script\.google\.com\/(?:a\/macros\/[^/]+|macros)\/s\/[^/]+\/exec$/;
+  // Au 3e échec serveur consécutif ({ ok: false } sans refus), la fiche est mise de côté.
+  var MAX_ECHECS_SERVEUR = 3;
+
+  // Hors ligne. Les fiches signées attendent dans IndexedDB (base ekaye_fiche, magasin
+  // file_attente) : six photos et deux signatures pèsent 2 à 3 Mo, localStorage (~5 Mo)
+  // déborderait dès la deuxième fiche. localStorage ne garde que le petit : réglages,
+  // dernière liste des dossiers ouverts, dernières fiches reçues.
+  var BASE_FILE = 'ekaye_fiche';
+  var MAGASIN_FILE = 'file_attente';
+  var CLE_DOSSIERS = 'ekaye_fiche_dossiers';     // { dossiers, date ISO }
+  var CLE_ENVOYEES = 'ekaye_fiche_envoyees';     // [{ numero, nom, type, date, emailClient }]
+  var MAX_ENVOYEES = 10;
+  // Six photos sur un réseau faible : on laisse le temps, mais pas l'éternité.
+  var DELAI_ENVOI_MS = 60000;
+
+  // Photos : bord long 1600 px, JPEG 0,8 — assez pour un constat d'état, assez léger
+  // pour six photos dans une fiche (MAX_PHOTOS vient de Logique).
+  var PHOTO_COTE_MAX = 1600;
+  var PHOTO_QUALITE = 0.8;
+
+  var choix = { type: '', statut: '', raison: '', reglement: '' };
+  var dossiersOuverts = [];        // [{ numero, client:{cle,nom}, objet, date, finances }]
+  var dossiersCharges = false;      // vrai quand la liste vient du serveur à l'instant
+  var dateListeDossiers = '';      // date ISO de la liste tirée du cache ; '' = liste fraîche
+  var photos = [];                 // [{ donnees (data URL JPEG), octets }]
+  var signatures = { client: null, frederic: null };
+  var idEnvoi = '';
+  var envoiEnCours = false;        // écriture de la fiche dans la file
+  var lieuGps = null;              // { lat, lon, precision } relevé par « Ma position »
+  var lieuMinuteur = null;         // frappe dans le lieu : Photon après 350 ms de calme
+  var lieuRecherche = 0;           // numéro de la dernière recherche (les réponses en retard sont ignorées)
+  var compteurPaiements = 0;
+
+  /* ── Petits outils ─────────────────────────────────────────────────────── */
+  function el(id) { return document.getElementById(id); }
+  function valeur(id) { var e = el(id); return e ? String(e.value || '').trim() : ''; }
+  function montrer(id, oui) { el(id).style.display = oui ? '' : 'none'; }
+  function echapper(t) {
+    return String(t === undefined || t === null ? '' : t)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function afficherMessage(type, texte) {
+    var boite = el('message');
+    boite.className = 'msg ' + type;
+    boite.textContent = texte;
+    if (boite.scrollIntoView) boite.scrollIntoView({ block: 'nearest' });
+  }
+  function effacerMessage() { el('message').className = 'msg'; el('message').textContent = ''; }
+
+  // Un montant lisible devient un nombre ; illisible, il part tel quel pour que
+  // validerFiche_ le refuse avec son propre message.
+  function lireMontant(texte) {
+    try { return montant_(texte); } catch (e) { return texte; }
+  }
+
+  function nouvelIdEnvoi() {
+    var c = window.crypto;
+    if (c && typeof c.randomUUID === 'function') {
+      try { return c.randomUUID(); } catch (e) { /* contexte non sécurisé : repli */ }
+    }
+    var octets = new Uint8Array(16);
+    if (c && c.getRandomValues) c.getRandomValues(octets);
+    else for (var i = 0; i < 16; i++) octets[i] = Math.floor(Math.random() * 256);
+    octets[6] = (octets[6] & 0x0f) | 0x40;
+    octets[8] = (octets[8] & 0x3f) | 0x80;
+    var h = Array.prototype.map.call(octets, function (o) { return ('0' + o.toString(16)).slice(-2); }).join('');
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  }
+
+  /* ── Réglages ──────────────────────────────────────────────────────────── */
+  function lireReglages() {
+    try {
+      var r = JSON.parse(localStorage.getItem(CLE_REGLAGES) || 'null');
+      return r && typeof r === 'object' ? r : {};
+    } catch (e) { return {}; }
+  }
+  function urlApi() { return String(lireReglages().url || '').trim(); }
+  function cleApi() { return String(lireReglages().cle || '').trim(); }
+  function reglagesComplets() { return MOTIF_URL_EXEC.test(urlApi()) && cleApi() !== ''; }
+
+  // Ce qu'on montre d'une clé : de quoi la reconnaître, pas de quoi la relever.
+  function majEtatCle() {
+    var cle = cleApi();
+    el('etatCle').textContent = cle
+      ? 'Clé enregistrée sur cet appareil : ' + (cle.length < 8 ? cle.length + ' caractère(s)' : cle.slice(0, 3) + '…' + cle.slice(-3)) + '.'
+      : 'Aucune clé sur cet appareil : rien ne peut partir.';
+  }
+
+  function sauverReglages() {
+    var url = valeur('reglageUrl');
+    var cle = valeur('reglageCle') || cleApi();
+    var etat = el('etatReglages');
+    if (!MOTIF_URL_EXEC.test(url)) {
+      etat.textContent = 'Adresse attendue : https://script.google.com/macros/s/…/exec (ou …/a/macros/<domaine>/s/…/exec)';
+      return;
+    }
+    if (!cle) { etat.textContent = 'Saisissez la clé d\'accès.'; return; }
+    localStorage.setItem(CLE_REGLAGES, JSON.stringify({ url: url, cle: cle }));
+    el('reglageCle').value = '';
+    etat.textContent = 'Réglages enregistrés.';
+    majEtatCle();
+    effacerMessage();
+    chargerDepuisServeur();
+    viderFileAttente();
+  }
+
+  /* ── Appels au serveur ─────────────────────────────────────────────────── */
+  // Corps en text/plain : pas de pré-vol CORS, que la web app Apps Script ne sait pas servir.
+  // delaiMs (facultatif) : au-delà, l'appel est abandonné (AbortController) et l'erreur
+  // porte `delai` — corps compris, pas seulement les en-têtes.
+  function appelApi(action, data, delaiMs) {
+    if (!reglagesComplets()) {
+      var err = new Error('Appareil pas encore réglé : ouvrez « Réglages de l\'appareil » en bas de page.');
+      err.configManquante = true;
+      return Promise.reject(err);
+    }
+    var controle = delaiMs && typeof AbortController === 'function' ? new AbortController() : null;
+    var depasse = false;
+    var minuteur = controle ? setTimeout(function () { depasse = true; controle.abort(); }, delaiMs) : null;
+    var init = {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ cle: cleApi(), action: action, data: data === undefined ? null : data })
+    };
+    if (controle) init.signal = controle.signal;
+    return fetch(urlApi(), init).then(function (r) { return r.text(); }).then(function (texte) {
+      // Une page HTML d'erreur (Google) ou un corps tronqué : on le dit en français,
+      // sans laisser passer le message brut de JSON.parse.
+      try { return JSON.parse(texte); } catch (e) {
+        var err = new Error(REPONSE_ILLISIBLE);
+        err.illisible = true;
+        throw err;
+      }
+    }).catch(function (e) {
+      if (!depasse) throw e;
+      var err = new Error('délai dépassé');
+      err.delai = true;
+      throw err;
+    }).then(function (rep) {
+      clearTimeout(minuteur);
+      return rep;
+    }, function (e) {
+      clearTimeout(minuteur);
+      throw e;
+    });
+  }
+
+  // Le seul point de sortie d'une fiche : appelé par viderFileAttente, jamais directement.
+  function envoyerFiche(fiche) {
+    return appelApi('enregistrerFiche', fiche, DELAI_ENVOI_MS).then(function (rep) {
+      if (!rep || rep.ok !== true) {
+        // Trois familles : refus métier ({ ok: false, refus: true }) ; erreur du serveur
+        // ({ ok: false } sans refus : verrou, Drive, conversion PDF…) ; réponse qui n'est pas
+        // un objet { ok: … } (null, autre) = illisible, traitée comme une panne de réseau.
+        var objet = !!rep && typeof rep === 'object' && rep.ok === false;
+        var err = new Error((objet && rep.erreur) || (objet ? 'Erreur du serveur sans détail.' : REPONSE_ILLISIBLE));
+        if (!objet) err.illisible = true;
+        else if (rep.refus === true && rep.erreur) err.refus = true;
+        else err.serveur = true;
+        throw err;
+      }
+      return rep;
+    });
+  }
+
+  /* ── File d'attente (IndexedDB) ────────────────────────────────────────────
+     Une fiche validée et signée y est écrite AVANT que le formulaire ne se vide ; elle
+     n'en sort que sur une réponse { ok: true } du serveur (dejaRecu compris). */
+  var basePromesse = null;
+
+  function ouvrirBase() {
+    if (basePromesse) return basePromesse;
+    basePromesse = new Promise(function (resoudre, rejeter) {
+      var fabrique = window.indexedDB;
+      if (!fabrique) { rejeter(new Error('stockage indisponible sur ce navigateur')); return; }
+      var req;
+      try { req = fabrique.open(BASE_FILE, 1); } catch (e) { rejeter(e); return; }
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains(MAGASIN_FILE)) db.createObjectStore(MAGASIN_FILE, { keyPath: 'idEnvoi' });
+      };
+      req.onsuccess = function () {
+        var db = req.result;
+        // Une autre version de la page veut la base : on la lâche, on la rouvrira.
+        db.onversionchange = function () { db.close(); basePromesse = null; };
+        db.onclose = function () { basePromesse = null; };
+        resoudre(db);
+      };
+      req.onerror = function () { rejeter(req.error || new Error('base inaccessible')); };
+    });
+    // Un échec n'est pas définitif (place libérée, onglet privé refermé) : on réessaiera.
+    basePromesse.catch(function () { basePromesse = null; });
+    return basePromesse;
+  }
+
+  // travail(magasin) rend éventuellement une requête : son résultat est rendu une fois la
+  // transaction TERMINÉE (donc écrite), pas seulement la requête réussie.
+  // iOS tue parfois la connexion IndexedDB en arrière-plan : db.transaction lève alors
+  // InvalidStateError, ou la transaction avorte en UnknownError. On oublie la connexion et
+  // on réessaie UNE fois sur une connexion neuve.
+  function connexionMorte(e) {
+    return !!e && (e.name === 'InvalidStateError' || e.name === 'UnknownError');
+  }
+  function oublierBase() {
+    var ancienne = basePromesse;
+    basePromesse = null;
+    if (ancienne) ancienne.then(function (db) { try { db.close(); } catch (e) { /* déjà fermée */ } }, function () {});
+  }
+
+  function transactionFile(mode, travail, options, secondeChance) {
+    return ouvrirBase().then(function (db) {
+      return new Promise(function (resoudre, rejeter) {
+        var tx, req;
+        try {
+          tx = options ? db.transaction(MAGASIN_FILE, mode, options) : db.transaction(MAGASIN_FILE, mode);
+          req = travail(tx.objectStore(MAGASIN_FILE));
+        } catch (e) { rejeter(e); return; }
+        tx.oncomplete = function () { resoudre(req ? req.result : undefined); };
+        tx.onerror = function () { rejeter(tx.error || (req && req.error) || new Error('écriture impossible')); };
+        tx.onabort = function () { rejeter(tx.error || new Error('écriture annulée')); };
+      });
+    }).catch(function (e) {
+      if (secondeChance || !connexionMorte(e)) throw e;
+      oublierBase();
+      return transactionFile(mode, travail, options, true);
+    });
+  }
+
+  function fileAjouter(fiche) {
+    // « strict » : la fiche signée est sur le disque quand l'écriture est confirmée.
+    return transactionFile('readwrite', function (m) {
+      return m.put({ idEnvoi: fiche.idEnvoi, ajouteLe: Date.now(), fiche: fiche });
+    }, { durability: 'strict' });
+  }
+  // La plus ancienne d'abord.
+  function fileLire() {
+    return transactionFile('readonly', function (m) { return m.getAll(); }).then(function (liste) {
+      return (liste || []).slice().sort(function (a, b) { return (a.ajouteLe || 0) - (b.ajouteLe || 0); });
+    });
+  }
+  function fileMettreAJour(element) {
+    return transactionFile('readwrite', function (m) { return m.put(element); });
+  }
+  function fileRetirer(id) {
+    return transactionFile('readwrite', function (m) { return m.delete(id); });
+  }
+
+  // Le compteur ne compte que les fiches qui repartiront seules ; les bloquées ont leur liste.
+  function majFileAttente() {
+    return fileLire().catch(function () { return []; }).then(function (liste) {
+      var bloquees = liste.filter(function (x) { return x.bloquee; });
+      var n = liste.length - bloquees.length;
+      montrer('blocFileAttente', n > 0);
+      el('etatFileAttente').textContent = n + (n > 1 ? ' fiches en attente' : ' fiche en attente');
+      afficherBloquees(bloquees);
+      return n;
+    });
+  }
+
+  function afficherBloquees(bloquees) {
+    montrer('sectionBloquees', bloquees.length > 0);
+    el('listeBloquees').innerHTML = bloquees.map(function (x) {
+      var f = x.fiche || {};
+      var c = f.client || {};
+      var nom = ((c.prenom ? c.prenom + ' ' : '') + (c.nom || '')).trim() || '?';
+      var id = echapper(x.idEnvoi);
+      var occupe = x.idEnvoi === reessaiEnCours ? ' disabled' : '';
+      return '<li><strong>' + echapper(nom) + '</strong> — ' + echapper(f.type || '?') +
+        ' — ' + echapper(dateFr_(f.date)) + '<br><span class="bloquee-raison">' + echapper(x.raison || 'refusée') + '</span>' +
+        '<div class="bloquee-actions">' +
+        '<button type="button" class="btn-second" data-reessayer="' + id + '"' + occupe + '>Réessayer</button>' +
+        '<button type="button" class="btn-second" data-supprimer="' + id + '"' + occupe + '>Supprimer</button>' +
+        '</div></li>';
+    }).join('');
+  }
+
+  function annoncerRecue(rep) {
+    var email = rep.emailClient === 'envoyé'
+      ? 'Le PDF est parti au client et à Frédéric.'
+      : 'Le PDF n\'est parti qu\'à Frédéric (' + (libelleEmail(rep.emailClient) === 'échec'
+        ? 'email client en échec' : 'sans email') + ') : à transmettre au client.';
+    afficherMessage('ok', 'Fiche ' + rep.numero + (rep.dejaRecu ? ' déjà reçue. ' : ' enregistrée. ') + email);
+  }
+
+  var GARDEE = ' Elle reste en attente sur le téléphone.';
+  var CLE_REFUSEE = 'Clé d\'accès refusée.';
+  function annoncerEchec(e) {
+    if (e.configManquante) return afficherMessage('err', e.message + GARDEE);
+    if (e.illisible) return afficherMessage('err', REPONSE_ILLISIBLE + GARDEE);
+    if (e.serveur && e.message === CLE_REFUSEE) return afficherMessage('err', 'Clé d\'accès refusée : vérifiez les Réglages.');
+    if (e.serveur) return afficherMessage('warn', e.message + GARDEE);   // « Serveur occupé… », panne Google
+    if (e.delai) return afficherMessage('warn', 'Envoi trop long (délai dépassé) : la fiche reste sur le téléphone, en attente de réseau.');
+    afficherMessage('warn', 'Pas de réseau pour l\'instant : la fiche reste sur le téléphone, en attente de réseau.');
+  }
+
+  // Panne : ce qui ne dit rien de la fiche — réseau coupé, délai dépassé, réponse
+  // illisible, appareil pas réglé, clé refusée (un réglage, pas la fiche). La tournée s'arrête.
+  function estPanne(e) {
+    return !e || (e.refus !== true && (e.serveur !== true || e.message === CLE_REFUSEE));
+  }
+
+  function bloquer(element, raison) {
+    var bloquee = Object.assign({}, element, { bloquee: true, raison: raison, bloqueeLe: new Date().toISOString() });
+    return fileMettreAJour(bloquee).then(function () { return 'bloquee'; });
+  }
+
+  // Envoie UNE fiche de la file. Rend 'recue', 'bloquee' (refus métier ou 3e erreur serveur
+  // consécutive : marquée dans la file, plus jamais renvoyée seule), 'serveur' (erreur du
+  // serveur comptée sur la fiche : on passe à la suivante) ou 'panne' (laissée telle quelle).
+  function traiterElement(element) {
+    return envoyerFiche(element.fiche).then(function (rep) {
+      // Reçue par le serveur : on le dit, puis on la sort de la file. Si le retrait
+      // échouait, la prochaine tournée la renverrait et le serveur répondrait dejaRecu.
+      noterEnvoyee(element.fiche, rep);
+      annoncerRecue(rep);
+      return fileRetirer(element.idEnvoi).then(function () { return 'recue'; });
+    }, function (e) {
+      if (estPanne(e)) { annoncerEchec(e); return 'panne'; }
+      if (e.refus) {
+        return bloquer(element, e.message).then(function (issue) {
+          afficherMessage('err', 'Fiche refusée par le serveur : ' + e.message +
+            ' Elle reste sur le téléphone, dans « Fiches bloquées ».');
+          return issue;
+        });
+      }
+      // Erreur du serveur : comptée sur la fiche (IndexedDB). Une fiche qui le fait tomber à
+      // chaque fois ne doit pas bloquer les suivantes : au 3e échec, elle est mise de côté.
+      var n = (Number(element.echecsServeur) || 0) + 1;
+      var comptee = Object.assign({}, element, { echecsServeur: n });
+      if (n >= MAX_ECHECS_SERVEUR) {
+        return bloquer(comptee, 'Mise de côté après ' + n + ' erreurs du serveur : ' + e.message).then(function (issue) {
+          afficherMessage('err', 'Fiche mise de côté après ' + n + ' erreurs du serveur (' + e.message + ').' +
+            ' Elle reste sur le téléphone, dans « Fiches bloquées ».');
+          return issue;
+        });
+      }
+      return fileMettreAJour(comptee).then(function () {
+        afficherMessage('warn', 'Erreur du serveur (' + n + '/' + MAX_ECHECS_SERVEUR + ') : ' + e.message + GARDEE);
+        return 'serveur';
+      });
+    });
+  }
+
+  // Une tournée : les fiches non bloquées une par une, la plus ancienne d'abord. Un refus
+  // métier ou une erreur du serveur passe à la suivante ; une panne (réseau, délai, réponse
+  // illisible, clé refusée) arrête la tournée. Rend vrai si la file a été parcourue jusqu'au bout.
+  function tourneeFile(forcer) {
+    if (!reglagesComplets()) return Promise.resolve(false);
+    if (!forcer && !navigator.onLine) return Promise.resolve(false);
+    return fileLire().then(function (tout) {
+      var liste = tout.filter(function (x) { return !x.bloquee; });
+      var i = 0;
+      function suivante() {
+        if (i >= liste.length) return true;
+        return traiterElement(liste[i++]).then(function (issue) {
+          majFileAttente();
+          return issue === 'panne' ? false : suivante();
+        });
+      }
+      return suivante();
+    }).catch(function (e) {
+      afficherMessage('err', 'File d\'attente illisible sur ce téléphone (' + (e && e.message) + ').' + ' Rien n\'a été effacé.');
+      return false;
+    });
+  }
+
+  // Une seule tournée à la fois. Un appel pendant une tournée (nouvelle fiche, retour du
+  // réseau) en demande une autre juste après, si celle-ci est allée au bout.
+  var tourneeEnCours = null;
+  var tourneeARelancer = false;
+  // relance : vrai pour la tournée lancée par un déclencheur arrivé pendant la précédente.
+  function viderFileAttente(forcer, relance) {
+    if (tourneeEnCours) { tourneeARelancer = true; return tourneeEnCours; }
+    tourneeARelancer = false;
+    tourneeEnCours = tourneeFile(forcer === true).then(function (complete) {
+      tourneeEnCours = null;
+      return majFileAttente().then(function () {
+        // Un déclencheur arrivé pendant la tournée (retour du réseau, nouvelle fiche) en vaut
+        // une autre, même si celle-ci a échoué. Une relance qui échoue n'en relance pas une
+        // troisième : pas de boucle serrée quand le réseau tremble.
+        if (tourneeARelancer && (complete || !relance)) return viderFileAttente(false, true);
+      });
+    });
+    return tourneeEnCours;
+  }
+
+  // Le bouton essaie même si le téléphone se dit hors ligne (navigator.onLine se trompe).
+  function renvoyerMaintenant() { return viderFileAttente(true); }
+
+  var reessaiEnCours = null;   // idEnvoi de la fiche bloquée en cours de nouvel essai
+
+  function trouverDansFile(id) {
+    return fileLire().then(function (liste) {
+      for (var i = 0; i < liste.length; i++) if (liste[i].idEnvoi === id) return liste[i];
+      return null;
+    });
+  }
+
+  // « Réessayer » : la fiche redevient normale et part SEULE, tout de suite.
+  function reessayerBloquee(id) {
+    if (tourneeEnCours) { afficherMessage('warn', 'Envoi déjà en cours, réessayez dans un instant.'); return Promise.resolve(); }
+    if (!reglagesComplets()) { afficherMessage('err', 'Appareil pas encore réglé : ouvrez « Réglages de l\'appareil » en bas de page.'); return Promise.resolve(); }
+    reessaiEnCours = id;
+    Array.prototype.forEach.call(el('listeBloquees').querySelectorAll('button'), function (b) {
+      if (b.getAttribute('data-reessayer') === id || b.getAttribute('data-supprimer') === id) b.disabled = true;
+    });
+    tourneeEnCours = trouverDansFile(id).then(function (element) {
+      if (!element) return;
+      var libre = Object.assign({}, element);
+      delete libre.bloquee; delete libre.raison; delete libre.bloqueeLe; delete libre.echecsServeur;
+      afficherMessage('warn', 'Nouvel envoi de la fiche…');
+      return fileMettreAJour(libre).then(function () { return traiterElement(libre); });
+    }).catch(function (e) {
+      afficherMessage('err', 'File d\'attente illisible sur ce téléphone (' + (e && e.message) + ').');
+    }).then(function () {
+      tourneeEnCours = null;
+      reessaiEnCours = null;
+      // Une fiche mise en file pendant ce nouvel essai part maintenant.
+      if (tourneeARelancer) { tourneeARelancer = false; viderFileAttente(); }
+      return majFileAttente();
+    });
+    return tourneeEnCours;
+  }
+
+  function supprimerBloquee(id) {
+    if (id === reessaiEnCours) return Promise.resolve();   // envoi de cette fiche en cours
+    if (!window.confirm('Supprimer définitivement cette fiche signée ? Elle n\'est pas sur le serveur.')) return Promise.resolve();
+    return fileRetirer(id).then(function () {
+      afficherMessage('ok', 'Fiche bloquée supprimée du téléphone.');
+    }, function (e) {
+      afficherMessage('err', 'Suppression impossible (' + (e && e.message) + ').');
+    }).then(majFileAttente);
+  }
+
+  /* ── Dernières fiches reçues ───────────────────────────────────────────── */
+  function lireJson(cle, defaut) {
+    try {
+      var v = JSON.parse(localStorage.getItem(cle) || 'null');
+      return v === null ? defaut : v;
+    } catch (e) { return defaut; }
+  }
+  function ecrireJson(cle, valeur) {
+    try { localStorage.setItem(cle, JSON.stringify(valeur)); return true; } catch (e) { return false; }
+  }
+  // « 04/12 à 18:05 », à l'heure du téléphone.
+  function jourHeure(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '?';
+    var deux = function (n) { return ('0' + n).slice(-2); };
+    return deux(d.getDate()) + '/' + deux(d.getMonth() + 1) + ' à ' + deux(d.getHours()) + ':' + deux(d.getMinutes());
+  }
+
+  function lireEnvoyees() {
+    var l = lireJson(CLE_ENVOYEES, []);
+    return Array.isArray(l) ? l.filter(function (x) { return x && typeof x === 'object'; }) : [];
+  }
+
+  // Jamais le texte brut d'une erreur d'envoi (il peut citer une adresse) : un libellé fixe.
+  function libelleEmail(brut) {
+    if (brut === 'envoyé') return 'envoyé';
+    if (/^erreur/i.test(String(brut || '')) || brut === 'échec') return 'échec';
+    return 'sans email';
+  }
+
+  function noterEnvoyee(fiche, rep) {
+    var c = fiche.client || {};
+    var numero = String(rep.numero || '?');
+    // Une fiche rejouée (dejaRecu) remonte en tête, sans doublon.
+    var liste = lireEnvoyees().filter(function (x) { return x.numero !== numero; });
+    liste.unshift({
+      numero: numero,
+      nom: ((c.prenom ? c.prenom + ' ' : '') + (c.nom || '')).trim(),
+      type: fiche.type,
+      date: new Date().toISOString(),
+      emailClient: libelleEmail(rep.emailClient)
+    });
+    ecrireJson(CLE_ENVOYEES, liste.slice(0, MAX_ENVOYEES));
+    afficherEnvoyees();
+  }
+
+  function afficherEnvoyees() {
+    var liste = lireEnvoyees();
+    montrer('sectionEnvoyees', liste.length > 0);
+    el('listeEnvoyees').innerHTML = liste.map(function (x) {
+      var email = x.emailClient === 'envoyé'
+        ? '<span class="email-ok">email client envoyé</span>'
+        : '<span class="email-non">PDF à Frédéric seul (' + (libelleEmail(x.emailClient) === 'échec'
+          ? 'email client en échec' : 'sans email') + ')</span>';
+      return '<li><strong>' + echapper(x.numero) + '</strong> — ' + echapper(x.nom || '?') +
+        (x.type ? ' — ' + echapper(x.type) : '') + '<br>reçue le ' + echapper(jourHeure(x.date)) + ' · ' + email + '</li>';
+    }).join('');
+  }
+
+  // Le numéro du script ne s'affiche que s'il vient d'une réponse reçue à l'instant.
+  function afficherVersionScript(numero) {
+    el('versionPage').textContent = 'Page ' + VERSION_PAGE + ' · Script @' + (numero || '?');
+  }
+
+  function chargerDepuisServeur() {
+    if (!navigator.onLine || !reglagesComplets()) return;
+    appelApi('version').then(function (rep) {
+      if (rep && rep.ok && rep.version) afficherVersionScript(rep.version);
+    }).catch(function () { /* injoignable : le pied garde « @? » */ });
+    chargerDossiers();
+  }
+
+  /* ── Dossiers ouverts (restitution) ────────────────────────────────────── */
+  function chargerDossiers() {
+    el('etatDossiers').textContent = 'Chargement des dossiers ouverts…';
+    return appelApi('dossiersOuverts').then(function (rep) {
+      if (!rep || !rep.ok || !Array.isArray(rep.dossiers)) throw new Error((rep && rep.erreur) || 'réponse illisible');
+      dossiersOuverts = rep.dossiers;
+      dossiersCharges = true;
+      dateListeDossiers = '';
+      // Gardée pour le hors ligne, avec sa date : une restitution chez un client sans réseau.
+      ecrireJson(CLE_DOSSIERS, { dossiers: rep.dossiers, date: new Date().toISOString() });
+      remplirDossiers();
+    }).catch(function (e) {
+      var raison = 'Dossiers ouverts indisponibles (' + (e.illisible ? 'réponse illisible' : e.message) + ')';
+      if (!dossiersCharges && prendreCacheDossiers()) {
+        el('etatDossiers').textContent = raison + ' : ' + el('etatDossiers').textContent;
+      } else {
+        el('etatDossiers').textContent = raison + '.';
+      }
+    });
+  }
+
+  // La dernière liste reçue (localStorage), datée. Rend faux s'il n'y en a pas.
+  function prendreCacheDossiers() {
+    var c = lireJson(CLE_DOSSIERS, null);
+    if (!c || !Array.isArray(c.dossiers) || !c.date) return false;
+    dossiersOuverts = c.dossiers;
+    dateListeDossiers = c.date;
+    remplirDossiers();
+    return true;
+  }
+
+  function remplirDossiers() {
+    var sel = el('dossier');
+    var avant = sel.value;
+    sel.innerHTML = '';
+    var vide = document.createElement('option');
+    vide.value = '';
+    vide.textContent = dossiersOuverts.length ? '— Choisir le dossier —' : '— Aucun dossier ouvert —';
+    sel.appendChild(vide);
+    dossiersOuverts.forEach(function (d) {
+      var o = document.createElement('option');
+      o.value = d.numero;
+      o.textContent = d.numero + ' — ' + ((d.client && d.client.nom) || '?') + (d.objet ? ' — ' + d.objet : '');
+      sel.appendChild(o);
+    });
+    sel.value = avant;
+    el('etatDossiers').textContent = dossiersOuverts.length + ' dossier(s) ouvert(s)' +
+      (dateListeDossiers ? ' — liste du ' + jourHeure(dateListeDossiers) : '') + '.';
+    majDossier();
+    // Même chemin qu'une saisie : si le dossier choisi a changé au serveur (ou disparu),
+    // la fiche signée n'est plus la même et le contrôle d'empreinte fait resigner.
+    maj();
+  }
+
+  function dossierChoisi() {
+    var n = valeur('dossier');
+    for (var i = 0; i < dossiersOuverts.length; i++) if (dossiersOuverts[i].numero === n) return dossiersOuverts[i];
+    return null;
+  }
+  function numerosDossiersOuverts() { return dossiersOuverts.map(function (d) { return d.numero; }); }
+
+  function majDossier() {
+    var d = dossierChoisi();
+    montrer('infoDossier', !!d);
+    if (!d) return;
+    var f = d.finances || {};
+    var c = d.client || {};
+    el('infoDossier').textContent = (d.type ? d.type + ' — ' : '') + 'Client : ' + (c.nom || '?') +
+      (c.telephone ? ' · ' + c.telephone : '') + (c.adresse ? ' · ' + c.adresse : '') +
+      (d.date ? ' · ouvert le ' + dateFr_(String(d.date).slice(0, 10)) : '') +
+      ' · total ' + euros_(Number(f.total) || 0) + ' — encaissé ' + euros_(Number(f.encaisse) || 0) +
+      ' — reste dû ' + euros_(Number(f.reste) || 0) + '.';
+  }
+
+  /* ── Lieu d'intervention ───────────────────────────────────────────────── */
+  // Photon (OpenStreetMap, sans clé), comme Découverte. Seuls partent le texte tapé dans le
+  // champ du lieu ou les coordonnées GPS — jamais le nom, l'email ni le téléphone du client.
+  // Tout est au mieux : hors ligne ou en erreur, rien ne s'affiche et la saisie reste libre.
+  var PHOTON = 'https://photon.komoot.io/';
+  var DELAI_FRAPPE_LIEU_MS = 350;
+
+  // « numéro rue, code postal ville » d'un résultat Photon (le nom du lieu s'il n'a pas de rue).
+  function adressePhoton(p) {
+    p = p || {};
+    var ville = String(p.city || p.town || p.village || '').trim();
+    var rue = String(p.street || '').trim();
+    var voie = rue ? ((p.housenumber ? String(p.housenumber).trim() + ' ' : '') + rue) : String(p.name || '').trim();
+    if (!rue && voie === ville) voie = '';
+    var localite = [String(p.postcode || '').trim(), ville].filter(Boolean).join(' ');
+    return [voie, localite].filter(Boolean).join(', ');
+  }
+
+  // Sans réseau aussi : l'adresse du client, puis les lieux des dossiers du même client (même
+  // clé) dans la liste des dossiers ouverts — celle du serveur, ou sinon son cache local
+  // (ekaye_fiche_dossiers), cf. prendreCacheDossiers.
+  function lieuxLocaux() {
+    var restitution = choix.type === 'Restitution';
+    var d = restitution ? dossierChoisi() : null;
+    var c = (d && d.client) || {};
+    var liste = [restitution ? String(c.adresse || '') : valeur('adresse')];
+    if (c.cle) {
+      dossiersOuverts.forEach(function (x) {
+        if (x && x.client && x.client.cle === c.cle && x.lieu) liste.push(String(x.lieu));
+      });
+    }
+    var vus = {};
+    return liste.map(function (l) { return l.trim(); }).filter(function (l) {
+      if (!l || vus[l.toLowerCase()]) return false;
+      vus[l.toLowerCase()] = true;
+      return true;
+    });
+  }
+
+  function masquerSuggestionsLieu() {
+    el('suggestionsLieu').innerHTML = '';
+    montrer('suggestionsLieu', false);
+  }
+
+  // Les propositions locales (filtrées par le texte tapé) en tête, puis celles de Photon.
+  // textContent partout : rien de ce que renvoie Photon n'est interprété comme du HTML.
+  function afficherSuggestionsLieu(distantes) {
+    var texte = valeur('lieuIntervention').toLowerCase();
+    var locales = lieuxLocaux().filter(function (l) { return !texte || l.toLowerCase().indexOf(texte) >= 0; });
+    var vus = {};
+    var items = locales.map(function (l) { return { texte: l, locale: true }; })
+      .concat((distantes || []).map(function (l) { return { texte: l, locale: false }; }))
+      .filter(function (it) {
+        var cle = it.texte.toLowerCase();
+        if (vus[cle]) return false;
+        vus[cle] = true;
+        return true;
+      });
+    var ul = el('suggestionsLieu');
+    ul.innerHTML = '';
+    items.forEach(function (it) {
+      var li = document.createElement('li');
+      li.textContent = it.texte;
+      if (it.locale) li.className = 'locale';
+      // pointerdown, pas click : un toucher lent sur la proposition compte même si le champ
+      // a déjà perdu le focus (la liste ne disparaît que 400 ms après le blur).
+      li.addEventListener('pointerdown', function (e) { if (e.preventDefault) e.preventDefault(); choisirLieu(it.texte); });
+      ul.appendChild(li);
+    });
+    montrer('suggestionsLieu', items.length > 0);
+  }
+
+  // Une proposition choisie remplace le lieu : une éventuelle position GPS n'est plus la sienne.
+  function choisirLieu(texte) {
+    el('lieuIntervention').value = texte;
+    lieuGps = null;
+    lieuRecherche++;
+    clearTimeout(lieuMinuteur);
+    masquerSuggestionsLieu();
+    majEtatLieu();
+    maj();
+  }
+
+  // Écouteur de l'événement `input` : seule une frappe de l'utilisateur l'appelle (les
+  // remplissages par programme — position, adresse retrouvée, proposition — n'en émettent pas).
+  // Le texte n'est alors plus celui de la position relevée : le GPS est oublié.
+  function rechercherLieu() {
+    var texte = valeur('lieuIntervention');
+    lieuGps = null;
+    majEtatLieu();
+    clearTimeout(lieuMinuteur);
+    var numero = ++lieuRecherche;
+    afficherSuggestionsLieu([]);
+    if (texte.length < 3 || !navigator.onLine) return;
+    lieuMinuteur = setTimeout(function () {
+      fetch(PHOTON + 'api/?q=' + encodeURIComponent(texte) + '&lang=fr&limit=5')
+        .then(function (r) { return r.json(); })
+        .then(function (rep) {
+          if (numero !== lieuRecherche) return;
+          var propositions = ((rep && rep.features) || []).map(function (f) { return adressePhoton(f && f.properties); })
+            .filter(Boolean);
+          afficherSuggestionsLieu(propositions);
+        })
+        .catch(function () { /* au mieux : saisie libre */ });
+    }, DELAI_FRAPPE_LIEU_MS);
+  }
+
+  function majEtatLieu() {
+    el('etatLieu').textContent = lieuGps
+      ? 'Position GPS gardée' + (lieuGps.precision > 0 ? ' (précision ± ' + lieuGps.precision + ' m)' : '') +
+        ' : le PDF portera le lien vers la carte.'
+      : '';
+  }
+
+  // Case recochée, champ vide, sans GPS ni propositions : fiche neuve, autre dossier, entrée
+  // ou sortie de la restitution (le lieu prérempli d'un dossier ne vaut plus).
+  function remettreLieuAZero() {
+    el('memeAdresse').checked = true;
+    el('lieuIntervention').value = '';
+    lieuGps = null;
+    lieuRecherche++;
+    clearTimeout(lieuMinuteur);
+    masquerSuggestionsLieu();
+    majEtatLieu();
+  }
+
+  // Lieu repris d'un dossier (restitution). Même lieu que l'adresse du client et pas de GPS :
+  // la case reste cochée. Sinon case décochée, lieu prérempli (modifiable) et coordonnées du
+  // dossier reprises, pour que le lien carte du PDF vise juste.
+  function lieuDepuisDossier(d) {
+    remettreLieuAZero();
+    if (!d) return;
+    var lieu = String(d.lieu || '').trim();
+    var adresse = String((d.client && d.client.adresse) || '').trim();
+    var g = d.gps;
+    var gps = g && typeof g.lat === 'number' && isFinite(g.lat) && Math.abs(g.lat) <= 90 &&
+      typeof g.lon === 'number' && isFinite(g.lon) && Math.abs(g.lon) <= 180 ? { lat: g.lat, lon: g.lon, precision: 0 } : null;
+    if (!lieu || (lieu === adresse && !gps)) return;
+    el('memeAdresse').checked = false;
+    el('lieuIntervention').value = lieu;
+    lieuGps = gps;
+    majEtatLieu();
+  }
+
+  var MESSAGES_GEOLOC = {
+    1: 'Localisation refusée : autorisez-la pour ce site dans Chrome (icône à gauche de l\'adresse), ou saisissez l\'adresse.',
+    3: 'Position introuvable en 15 s : réessayez près d\'une fenêtre, ou saisissez l\'adresse.'
+  };
+
+  // GPS du téléphone → lieuGps. Avec réseau, Photon retrouve l'adresse ; sans réseau (ou si
+  // Photon ne répond pas), le champ garde « Position GPS : lat, lon ». En cas d'échec, seul
+  // un message s'affiche : ni le champ ni la position déjà gardée ne changent.
+  function maPosition() {
+    var geo = navigator.geolocation;
+    if (!geo || typeof geo.getCurrentPosition !== 'function') {
+      el('etatLieu').textContent = 'Géolocalisation indisponible sur cet appareil : saisissez l\'adresse.';
+      return;
+    }
+    el('etatLieu').textContent = 'Recherche de la position…';
+    el('btnMaPosition').disabled = true;
+    geo.getCurrentPosition(function (position) {
+      el('btnMaPosition').disabled = false;
+      var c = position.coords;
+      var gps = { lat: c.latitude, lon: c.longitude, precision: Math.round(Number(c.accuracy) || 0) };
+      var texteGps = lieuEffectif_({ lieuIntervention: '', client: {}, lieuGps: gps });
+      lieuGps = gps;
+      lieuRecherche++;
+      clearTimeout(lieuMinuteur);
+      masquerSuggestionsLieu();
+      el('lieuIntervention').value = texteGps;
+      majEtatLieu();
+      maj();
+      if (!navigator.onLine) return;
+      fetch(PHOTON + 'reverse?lat=' + gps.lat + '&lon=' + gps.lon + '&lang=fr')
+        .then(function (r) { return r.json(); })
+        .then(function (rep) {
+          var f = rep && rep.features && rep.features[0];
+          var adresse = f ? adressePhoton(f.properties) : '';
+          // Rien n'a bougé entre-temps (autre position, frappe, case recochée) : on complète.
+          if (!adresse || lieuGps !== gps || valeur('lieuIntervention') !== texteGps) return;
+          // Mais jamais pendant qu'on signe ni sous une signature : le lieu signé ne change pas.
+          if (!el('modaleSignature').hidden || signatures.client || signatures.frederic) return;
+          el('lieuIntervention').value = adresse;
+          maj();
+        })
+        .catch(function () { /* au mieux : le texte GPS reste */ });
+    }, function (erreur) {
+      el('btnMaPosition').disabled = false;
+      el('etatLieu').textContent = MESSAGES_GEOLOC[erreur && erreur.code] || 'Position indisponible : saisissez l\'adresse.';
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  }
+
+  /* ── Pastilles ─────────────────────────────────────────────────────────── */
+  function construirePastilles(conteneur, attribut, liste, cleChoix) {
+    var boite = el(conteneur);
+    liste.forEach(function (v) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pill';
+      b.setAttribute(attribut, v);
+      b.textContent = v;
+      b.addEventListener('click', function () {
+        if (cleChoix === 'type' && (choix.type === 'Restitution') !== (v === 'Restitution')) remettreLieuAZero();
+        choix[cleChoix] = v;
+        if (cleChoix === 'reglement' && v !== 'Plus tard' && !el('paiements').children.length) ajouterLignePaiement();
+        if (cleChoix === 'type' && v === 'Restitution' && !dossiersCharges) chargerDepuisServeur();
+        maj();
+      });
+      boite.appendChild(b);
+    });
+  }
+  function majPastilles(conteneur, attribut, choisi) {
+    Array.prototype.forEach.call(el(conteneur).querySelectorAll('[' + attribut + ']'), function (b) {
+      b.classList.toggle('on', b.getAttribute(attribut) === choisi);
+    });
+  }
+
+  /* ── Paiements ─────────────────────────────────────────────────────────── */
+  function ajouterLignePaiement() {
+    compteurPaiements++;
+    var n = compteurPaiements;
+    var ligne = document.createElement('div');
+    ligne.className = 'ligne-paiement';
+    ligne.id = 'lignePaiement-' + n;
+    var sel = document.createElement('select');
+    sel.id = 'paiementMode-' + n;
+    sel.setAttribute('aria-label', 'Mode de paiement');
+    [''].concat(MODES_PAIEMENT).forEach(function (m) {
+      var o = document.createElement('option');
+      o.value = m;
+      o.textContent = m || 'Mode…';
+      sel.appendChild(o);
+    });
+    var montant = document.createElement('input');
+    montant.type = 'text';
+    montant.className = 'fv';
+    montant.id = 'paiementMontant-' + n;
+    montant.setAttribute('inputmode', 'decimal');
+    montant.setAttribute('aria-label', 'Montant');
+    montant.placeholder = 'Montant €';
+    var suppr = document.createElement('button');
+    suppr.type = 'button';
+    suppr.textContent = '✕';
+    suppr.setAttribute('aria-label', 'Retirer ce paiement');
+    suppr.addEventListener('click', function () { ligne.parentNode.removeChild(ligne); maj(); });
+    ligne.appendChild(sel);
+    ligne.appendChild(montant);
+    ligne.appendChild(suppr);
+    el('paiements').appendChild(ligne);
+    maj();
+  }
+
+  function lirePaiements() {
+    var liste = [];
+    Array.prototype.forEach.call(el('paiements').querySelectorAll('.ligne-paiement'), function (ligne) {
+      var mode = ligne.querySelector('select').value;
+      var texte = String(ligne.querySelector('input').value || '').trim();
+      if (!mode && !texte) return;
+      liste.push({ mode: mode, montant: lireMontant(texte) });
+    });
+    return liste;
+  }
+
+  /* ── La fiche ──────────────────────────────────────────────────────────── */
+  function lireRdv() {
+    var date = valeur('rdvDate');
+    if (!date) return null;
+    return { date: date, heure: valeur('rdvHeure'), lieu: valeur('rdvLieu'), objet: valeur('rdvObjet') };
+  }
+
+  function construireFiche() {
+    var type = choix.type;
+    var restitution = type === 'Restitution';
+    var d = restitution ? dossierChoisi() : null;
+    var dc = (d && d.client) || {};
+    var client = restitution
+      ? { cle: String(dc.cle || ''), nom: String(dc.nom || ''), prenom: String(dc.prenom || ''), email: valeur('email'),
+          emailVerifie: el('emailVerifie').checked, telephone: String(dc.telephone || ''), adresse: String(dc.adresse || '') }
+      : { cle: '', nom: valeur('nom'), prenom: valeur('prenom'), email: valeur('email'),
+          emailVerifie: el('emailVerifie').checked, telephone: valeur('telephone'), adresse: valeur('adresse') };
+    var payant = choix.statut === 'Payant';
+    var offert = choix.statut === 'Offert';
+    var sc = signatures.client;
+    var sf = signatures.frederic;
+    return {
+      idEnvoi: idEnvoi,
+      type: type,
+      dossier: restitution ? valeur('dossier') : '',
+      tacheId: '',
+      client: client,
+      // Case cochée : '' = même adresse que le client (lieuEffectif_ prend alors l'adresse).
+      lieuIntervention: el('memeAdresse').checked ? '' : valeur('lieuIntervention'),
+      lieuGps: el('memeAdresse').checked ? null : lieuGps,
+      date: valeur('date'),
+      objet: valeur('objet'),
+      constat: valeur('constat'),
+      reserves: valeur('reserves'),
+      delaiIndicatif: restitution ? '' : valeur('delaiIndicatif'),
+      objetEmporte: type === 'SAV' && el('objetEmporte').checked,
+      photos: photos.map(function (p) { return { donnees: p.donnees }; }),
+      statut: choix.statut,
+      raisonOffert: offert ? choix.raison : '',
+      precisionRaison: offert && choix.raison === 'Autre' ? valeur('precisionRaison') : '',
+      total: payant ? lireMontant(valeur('total')) : null,
+      reglement: payant ? choix.reglement : '',
+      paiements: payant && choix.reglement && choix.reglement !== 'Plus tard' ? lirePaiements() : [],
+      rdv: lireRdv(),
+      signatureClient: { donnees: sc ? sc.donnees : '', signePar: sc ? sc.signePar : '' },
+      signatureFrederic: { donnees: sf ? sf.donnees : '' }
+    };
+  }
+
+  function mentionsDe(fiche) {
+    if (estDecharge_(fiche)) return { titre: 'Décharge', texte: MENTIONS_DECHARGE };
+    if (fiche.type === 'Restitution') return { titre: 'Restitution', texte: MENTIONS_RESTITUTION };
+    return null;
+  }
+
+  /* ── Mise à jour de l'écran ────────────────────────────────────────────── */
+  /* ── Le client signe ce qu'il voit ──────────────────────────────────────
+     Une signature vaut pour la fiche telle qu'elle était à ce moment-là. Tout ce qui
+     figure sur le PDF (donc tout sauf les signatures elles-mêmes, idEnvoi, tacheId et
+     la case « email vérifié ») est pris en empreinte à la signature ; s'il bouge
+     ensuite, les DEUX signatures tombent et l'on fait resigner. */
+  var empreinteSignee = null;
+
+  function empreinteFiche() {
+    var f = construireFiche();
+    delete f.idEnvoi;
+    delete f.tacheId;
+    delete f.signatureClient;
+    delete f.signatureFrederic;
+    f.client = Object.assign({}, f.client);
+    delete f.client.emailVerifie;
+    // Photos : nombre, longueur et deux bouts de chaque data URL suffisent à voir un
+    // ajout, un retrait ou un remplacement, sans resérialiser des mégaoctets à chaque frappe.
+    f.photos = f.photos.map(function (ph) {
+      var d = String(ph.donnees || '');
+      return d.length + ':' + d.slice(0, 32) + ':' + d.slice(-32);
+    });
+    return JSON.stringify(f);
+  }
+
+  function verifierSignaturesAJour() {
+    if (!signatures.client && !signatures.frederic) return;
+    if (empreinteFiche() === empreinteSignee) return;
+    signatures.client = null;
+    signatures.frederic = null;
+    empreinteSignee = null;
+    afficherSignatures();
+    afficherMessage('warn', FICHE_CHANGEE);
+  }
+
+  function maj() {
+    verifierSignaturesAJour();
+    var type = choix.type;
+    var restitution = type === 'Restitution';
+    majPastilles('pillsType', 'data-type', type);
+    majPastilles('pillsStatut', 'data-statut', choix.statut);
+    majPastilles('pillsRaison', 'data-raison', choix.raison);
+    majPastilles('pillsReglement', 'data-reglement', choix.reglement);
+
+    montrer('blocEmporte', type === 'SAV');
+    montrer('blocDossiers', restitution);
+    montrer('blocSaisieClient', !restitution);
+    montrer('blocDelai', !restitution);
+    montrer('blocLieu', !el('memeAdresse').checked);
+    if (el('memeAdresse').checked) masquerSuggestionsLieu();
+    el('libelleConstat').textContent = restitution ? 'Travail réalisé' : 'État constaté / travail à faire';
+
+    // Email : sans vérification à voix haute, le serveur n'envoie rien au client.
+    var email = valeur('email');
+    var verifie = el('emailVerifie').checked;
+    var malForme = !!email && !emailValide_(email);
+    montrer('avertEmail', malForme || !(email && verifie));
+    el('avertEmail').textContent = !email
+      ? 'Pas d\'email : le PDF n\'ira qu\'à Frédéric, qui le transmettra au client (SMS, WhatsApp).'
+      : malForme
+        ? 'Email invalide : une seule adresse, de la forme nom@domaine.fr.'
+        : 'Email non vérifié avec le client : le PDF n\'ira qu\'à Frédéric tant que la case n\'est pas cochée.';
+
+    // Finances
+    var offert = choix.statut === 'Offert';
+    var payant = choix.statut === 'Payant';
+    montrer('blocRaison', offert);
+    montrer('blocPrecision', offert && choix.raison === 'Autre');
+    montrer('blocPayant', payant);
+    montrer('blocPaiements', payant && !!choix.reglement && choix.reglement !== 'Plus tard');
+    var dossier = restitution ? dossierChoisi() : null;
+    var resteDossier = dossier ? Number((dossier.finances || {}).reste) || 0 : 0;
+    montrer('soldeDossier', resteDossier > 0);
+    el('soldeDossier').textContent = resteDossier > 0 ? 'Solde du dossier ' + dossier.numero + ' : ' + euros_(resteDossier) : '';
+    majFinances();
+
+    // Mentions
+    var fiche = construireFiche();
+    var m = mentionsDe(fiche);
+    montrer('blocMentions', !!m);
+    el('titreMentions').textContent = m ? '📜 Mentions — ' + m.titre : '📜 Mentions';
+    el('texteMentions').textContent = m ? m.texte : '';
+
+    majBoutonEnvoyer();
+  }
+
+  function majFinances() {
+    var boite = el('resteFinances');
+    if (choix.statut !== 'Payant') { boite.textContent = ''; return; }
+    var f;
+    try {
+      f = finances_({ statut: 'Payant', total: valeur('total'), reglement: choix.reglement,
+        paiements: choix.reglement && choix.reglement !== 'Plus tard' ? lirePaiements() : [] });
+    } catch (e) {
+      boite.className = 'solde faux';
+      boite.textContent = e.message;
+      return;
+    }
+    boite.className = 'solde' + (f.reste < 0 ? ' faux' : '');
+    boite.innerHTML = 'Total ' + echapper(euros_(f.total)) + ' — encaissé ' + echapper(euros_(f.encaisse)) +
+      ' — <strong>reste ' + echapper(euros_(f.reste)) + '</strong>';
+  }
+
+  function majBoutonEnvoyer() {
+    var manque = [];
+    if (!signatures.client) manque.push('la signature du client');
+    if (!signatures.frederic) manque.push('celle de Frédéric');
+    el('btnEnvoyer').disabled = manque.length > 0 || envoiEnCours;
+    el('aideEnvoyer').textContent = manque.length ? 'Il manque ' + manque.join(' et ') + '.' : '';
+  }
+
+  /* ── Photos (repris de Découverte, 6 photos, 1600 px, JPEG 0,8) ─────────── */
+  function ouvrirAppareil() { el('fichierAppareil').click(); }
+  function ouvrirGalerie() { el('fichierGalerie').click(); }
+  function placesPhotosRestantes() { return MAX_PHOTOS - photos.length; }
+
+  // Safari décode le HEIC, Chrome sur Android non : on le reconnaît pour le DIRE.
+  function estHeic(fichier) {
+    var nom = String(fichier.name || '').toLowerCase();
+    var type = String(fichier.type || '').toLowerCase();
+    return type.indexOf('heic') !== -1 || type.indexOf('heif') !== -1 || /\.(heic|heif)$/.test(nom);
+  }
+
+  function chargerImage(fichier) {
+    if (window.createImageBitmap) {
+      return createImageBitmap(fichier).catch(function () { return chargerParBalise(fichier); });
+    }
+    return chargerParBalise(fichier);
+  }
+
+  function chargerParBalise(fichier) {
+    return new Promise(function (resoudre, rejeter) {
+      var lecteur = new FileReader();
+      lecteur.onerror = function () { rejeter(new Error('Image illisible.')); };
+      lecteur.onload = function () {
+        var image = new Image();
+        image.onerror = function () {
+          rejeter(new Error(estHeic(fichier)
+            ? 'format HEIC — ce téléphone ne sait pas l\'ouvrir dans le navigateur. ' +
+              'Dépliez « Une photo est refusée » sous les photos : le réglage de ' +
+              'l\'appareil photo s\'y trouve. En attendant, « Prendre une photo » fonctionne.'
+            : 'format d\'image non reconnu.'));
+        };
+        image.onload = function () { resoudre(image); };
+        image.src = lecteur.result;
+      };
+      lecteur.readAsDataURL(fichier);
+    });
+  }
+
+  function redimensionnerImage(fichier) {
+    return chargerImage(fichier).then(function (image) {
+      var ratio = Math.min(1, PHOTO_COTE_MAX / Math.max(image.width, image.height));
+      var largeur = Math.round(image.width * ratio);
+      var hauteur = Math.round(image.height * ratio);
+      var canvas = document.createElement('canvas');
+      canvas.width = largeur;
+      canvas.height = hauteur;
+      canvas.getContext('2d').drawImage(image, 0, 0, largeur, hauteur);
+      if (image.close) image.close();   // libère l'ImageBitmap
+      // Toujours du JPEG, quelle que soit la source : le PDF et le serveur le lisent.
+      var donneesUrl = canvas.toDataURL('image/jpeg', PHOTO_QUALITE);
+      var base64 = donneesUrl.split(',')[1] || '';
+      return { donnees: donneesUrl, octets: Math.round(base64.length * 0.75) };
+    });
+  }
+
+  function ajouterPhotos(fichiers) {
+    var liste = Array.prototype.slice.call(fichiers || []);
+    if (liste.length === 0) return Promise.resolve();
+    if (liste.length > placesPhotosRestantes()) {
+      afficherMessage('warn', 'Maximum ' + MAX_PHOTOS + ' photos : seules les ' +
+        placesPhotosRestantes() + ' premières sont retenues.');
+      liste = liste.slice(0, placesPhotosRestantes());
+    }
+    majBoutonsPhotos(true);
+    var suite = Promise.resolve();
+    liste.forEach(function (fichier) {
+      suite = suite.then(function () {
+        return redimensionnerImage(fichier).then(function (photo) {
+          photos.push(photo);
+          afficherVignettes();
+        }).catch(function (err) {
+          afficherMessage('err', 'Photo non ajoutée : ' + err.message);
+        });
+      });
+    });
+    return suite.then(function () { majBoutonsPhotos(false); });
+  }
+
+  function majBoutonsPhotos(enCours) {
+    var plein = placesPhotosRestantes() <= 0;
+    el('btnAppareil').disabled = enCours || plein;
+    el('btnGalerie').disabled = enCours || plein;
+    el('btnAppareil').innerHTML = enCours ? '⏳ Traitement…' : '&#128247; Prendre une photo';
+  }
+
+  function supprimerPhoto(index) {
+    photos.splice(index, 1);
+    afficherVignettes();
+  }
+
+  function afficherVignettes() {
+    el('vignettes').innerHTML = photos.map(function (p, i) {
+      return '<div class="vignette">' +
+        '<img src="' + echapper(p.donnees) + '" alt="Photo ' + (i + 1) + '">' +
+        '<button type="button" onclick="supprimerPhoto(' + i + ')" aria-label="Supprimer">✕</button>' +
+        '<div class="vignette-poids">' + Math.round(p.octets / 1024) + ' Ko</div>' +
+        '</div>';
+    }).join('');
+    majBoutonsPhotos(false);
+    maj();   // les photos figurent sur le PDF : une photo ajoutée ou retirée fait resigner
+  }
+
+  el('fichierAppareil').addEventListener('change', function () {
+    ajouterPhotos(this.files);
+    this.value = '';   // permet de reprendre deux fois la même photo
+  });
+  el('fichierGalerie').addEventListener('change', function () {
+    ajouterPhotos(this.files);
+    this.value = '';
+  });
+
+  /* ── Signatures (reprises de Découverte, pour deux signataires) ──────────
+     Signature simple : tracée au doigt, sur place. Le client signe d'abord, puis
+     Frédéric ; chacun voit sur le pavé ce qu'il signe. */
+  var signataire = null;   // 'client' | 'frederic' pendant que le pavé est ouvert
+  var sigTrace = false;
+
+  // Canvas en pixels RÉELS de l'écran (sinon tracé flou). Aucun fond peint : l'image
+  // sort transparente, le blanc vient du CSS de la zone.
+  function preparerCanvas() {
+    var canvas = el('sigCanvas');
+    var ratio = window.devicePixelRatio || 1;
+    var largeur = canvas.clientWidth;
+    var hauteur = canvas.clientHeight;
+    canvas.width = Math.round(largeur * ratio);
+    canvas.height = Math.round(hauteur * ratio);
+    var ctx = canvas.getContext('2d');
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, largeur, hauteur);
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#12100e';
+    return ctx;
+  }
+
+  function installerTrace() {
+    var canvas = el('sigCanvas');
+    var zone = el('sigZone');
+    var ctx = null;
+    var dessine = false;
+
+    function point(ev) {
+      var r = canvas.getBoundingClientRect();
+      return { x: ev.clientX - r.left, y: ev.clientY - r.top };
+    }
+
+    canvas.addEventListener('pointerdown', function (ev) {
+      ctx = canvas.getContext('2d');
+      dessine = true;
+      sigTrace = true;
+      zone.classList.add('tracee');
+      try { canvas.setPointerCapture(ev.pointerId); } catch (e) {}
+      var p = point(ev);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x, p.y);   // un simple tap laisse une marque
+      ctx.stroke();
+      ev.preventDefault();
+    });
+    canvas.addEventListener('pointermove', function (ev) {
+      if (!dessine) return;
+      var p = point(ev);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      ev.preventDefault();
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (nom) {
+      canvas.addEventListener(nom, function () { dessine = false; });
+    });
+  }
+
+  function effacerSignature() {
+    largeurPave = window.innerWidth;
+    preparerCanvas();
+    sigTrace = false;
+    el('sigZone').classList.remove('tracee');
+  }
+
+  function nomClientParDefaut() {
+    if (choix.type === 'Restitution') {
+      var d = dossierChoisi();
+      return d && d.client ? (String(d.client.prenom || '') + ' ' + String(d.client.nom || '')).trim() : '';
+    }
+    return (valeur('prenom') + ' ' + valeur('nom')).trim();
+  }
+
+  // Rappelle SUR le pavé ce qui est signé : on ne fait pas signer à l'aveugle. C'est le PDF
+  // lui-même (htmlFiche_, même code que le serveur), sans numéro, sans images de signature
+  // ni pied ; seul le corps est gardé (ni <style> ni <title> du PDF dans la page).
+  var NUMERO_A_VENIR = '(numéro attribué à l\'envoi)';
+  function resumeFiche() {
+    var f = construireFiche();
+    var html = htmlFiche_(f, NUMERO_A_VENIR, f.photos.map(function (p) { return p.donnees; }), {});
+    var debut = html.indexOf('<body>');
+    var fin = html.lastIndexOf('</body>');
+    return debut >= 0 && fin > debut ? html.slice(debut + 6, fin) : '';
+  }
+
+  // Ce qui rend une fiche inacceptable, signatures mises à part : à dire AVANT de
+  // faire signer, sinon chaque correction ferait tomber les signatures (empreinte).
+  // Rend le message français, ou '' si la fiche est bonne.
+  function erreurFiche(fiche, avecSignatures) {
+    if (!fiche.type) return "Choisissez le type d'intervention.";
+    if (fiche.type === 'Restitution' && !fiche.dossier) return "Choisissez le dossier d'origine de cette restitution.";
+    if (!fiche.statut) return 'Choisissez le statut financier.';
+    var copie = fiche;
+    if (!avecSignatures) {
+      copie = Object.assign({}, fiche, {
+        signatureClient: { donnees: 'à venir', signePar: 'à venir' },
+        signatureFrederic: { donnees: 'à venir' }
+      });
+    }
+    try { validerFiche_(copie, numerosDossiersOuverts()); } catch (e) { return e.message; }
+    return '';
+  }
+
+  function ouvrirSignature(qui) {
+    if (qui !== 'client' && qui !== 'frederic') return;
+    var erreur = erreurFiche(construireFiche(), false);
+    if (erreur) { afficherMessage('err', erreur); return; }
+    signataire = qui;
+    var client = qui === 'client';
+    el('sigTitre').textContent = client ? 'Signature du client' : 'Signature de Frédéric';
+    el('sigSous').textContent = client
+      ? 'Le client relit la fiche ci-dessous et signe devant vous.'
+      : 'Frédéric — EKAYE signe à son tour la même fiche.';
+    el('sigConstat').innerHTML = resumeFiche();
+    // Le lien carte du PDF s'ouvre à part : suivre le lien ici ferait perdre la fiche en cours.
+    Array.prototype.forEach.call(el('sigConstat').querySelectorAll('a'), function (a) {
+      a.target = '_blank';
+      a.rel = 'noopener';
+    });
+    montrer('blocSigNom', client);
+    if (client) el('sigNom').value = signatures.client ? signatures.client.signePar : nomClientParDefaut();
+    el('sigEtat').textContent = '';
+    el('modaleSignature').hidden = false;
+    // Le canvas ne se dimensionne qu'une fois visible.
+    effacerSignature();
+  }
+
+  function fermerSignature() {
+    el('modaleSignature').hidden = true;
+    signataire = null;
+  }
+
+  function validerSignature() {
+    var qui = signataire;
+    if (!qui) return;
+    var etat = el('sigEtat');
+    var nom = valeur('sigNom');
+    if (qui === 'client' && !nom) { etat.textContent = 'Indiquez le nom de la personne qui signe.'; return; }
+    if (!sigTrace) { etat.textContent = 'La zone de signature est vide.'; return; }
+    var donneesUrl = el('sigCanvas').toDataURL('image/png');
+    signatures[qui] = qui === 'client' ? { donnees: donneesUrl, signePar: nom } : { donnees: donneesUrl };
+    empreinteSignee = empreinteFiche();
+    fermerSignature();
+    afficherSignatures();
+    maj();
+    // Resignée des deux côtés : l'avertissement n'a plus lieu d'être.
+    if (signatures.client && signatures.frederic && el('message').textContent === FICHE_CHANGEE) effacerMessage();
+  }
+
+  function retirerSignature(qui) {
+    if (!window.confirm('Retirer cette signature ?')) return;
+    signatures[qui] = null;
+    afficherSignatures();
+    maj();
+  }
+
+  function afficherSignatures() {
+    ['client', 'frederic'].forEach(function (qui) {
+      var s = signatures[qui];
+      var boite = el('sigApposee-' + qui);
+      if (!s) { boite.innerHTML = ''; return; }
+      boite.innerHTML = '<div class="sig-apposee">' +
+        '<img src="' + echapper(s.donnees) + '" alt="Signature">' +
+        '<div class="sig-apposee-txt"><strong>Signé</strong><br>' +
+        echapper(qui === 'client' ? s.signePar : 'Frédéric — EKAYE') + '</div>' +
+        '<button type="button" onclick="retirerSignature(\'' + qui + '\')">Retirer</button>' +
+        '</div>';
+    });
+  }
+
+  installerTrace();
+
+  // Le canvas est taillé à l'ouverture : après une rotation ou un redimensionnement, le
+  // tracé serait déformé ou décalé. On l'efface et on retaille, la personne resigne.
+  // Seule la LARGEUR compte pour « resize » : le clavier qui s'ouvre sur le champ du nom
+  // change la hauteur de la fenêtre, et ne doit pas effacer une signature déjà tracée.
+  var largeurPave = 0;
+  window.addEventListener('orientationchange', function () {
+    if (!el('modaleSignature').hidden) effacerSignature();
+  });
+  window.addEventListener('resize', function () {
+    if (el('modaleSignature').hidden || window.innerWidth === largeurPave) return;
+    effacerSignature();
+  });
+
+  /* ── Envoi ─────────────────────────────────────────────────────────────── */
+  // La fiche validée est d'abord écrite dans la file du téléphone ; le formulaire ne se
+  // vide qu'une fois cette écriture faite. Elle n'est plus modifiable ensuite : elle part
+  // telle quelle, avec son idEnvoi, autant de fois qu'il le faudra.
+  function envoyer() {
+    if (envoiEnCours) return;
+    if (!signatures.client || !signatures.frederic) {
+      return afficherMessage('err', 'Les deux signatures sont nécessaires avant l\'envoi.');
+    }
+    var fiche = construireFiche();
+    // Le même contrôle qu'à l'ouverture des pavés, signatures comprises cette fois.
+    var erreur = erreurFiche(fiche, true);
+    if (erreur) return afficherMessage('err', erreur);
+
+    envoiEnCours = true;
+    majBoutonEnvoyer();
+    fileAjouter(fiche).then(function () {
+      envoiEnCours = false;
+      viderFormulaire();
+      afficherMessage('warn', !reglagesComplets()
+        ? 'Fiche enregistrée sur le téléphone. Elle partira une fois l\'appareil réglé (« Réglages de l\'appareil » en bas de page).'
+        : navigator.onLine
+          ? 'Fiche enregistrée sur le téléphone, envoi en cours…'
+          : 'Fiche enregistrée sur le téléphone, en attente de réseau.');
+      majFileAttente();
+      viderFileAttente();
+    }, function (e) {
+      envoiEnCours = false;
+      majBoutonEnvoyer();
+      afficherMessage('err', 'La fiche n\'a pas pu être enregistrée sur le téléphone (' +
+        ((e && (e.message || e.name)) || 'erreur inconnue') + ') : elle n\'est PAS partie et rien n\'est effacé. ' +
+        'Ne rechargez pas et ne fermez pas cette page : la fiche signée n\'existe qu\'à l\'écran. ' +
+        'Libérez de la place sur le téléphone, puis appuyez à nouveau sur « Envoyer la fiche ».');
+    });
+  }
+
+  function dateDuJour() {
+    var maintenant = new Date();
+    var jour = new Date(maintenant.getTime() - maintenant.getTimezoneOffset() * 60000);
+    return jour.toISOString().slice(0, 10);
+  }
+
+  // Formulaire vierge pour la fiche suivante, avec un nouvel idEnvoi.
+  function viderFormulaire() {
+    choix.type = ''; choix.statut = ''; choix.raison = ''; choix.reglement = '';
+    ['nom', 'prenom', 'telephone', 'adresse', 'email', 'objet', 'constat', 'reserves', 'delaiIndicatif',
+      'precisionRaison', 'total', 'rdvDate', 'rdvHeure', 'rdvLieu', 'rdvObjet'].forEach(function (id) { el(id).value = ''; });
+    remettreLieuAZero();
+    el('emailVerifie').checked = false;
+    el('objetEmporte').checked = false;
+    el('dossier').value = '';
+    el('date').value = dateDuJour();
+    el('paiements').innerHTML = '';
+    signatures.client = null;
+    signatures.frederic = null;
+    empreinteSignee = null;
+    afficherSignatures();
+    photos = [];
+    idEnvoi = nouvelIdEnvoi();
+    majDossier();
+    afficherVignettes();   // appelle maj()
+    if (window.scrollTo) window.scrollTo(0, 0);
+  }
+
+  function enregistrerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    try {
+      navigator.serviceWorker.register('sw.js').catch(function () { /* page servie sans SW : elle marche en ligne */ });
+    } catch (e) { /* idem */ }
+  }
+
+  /* ── État du réseau ────────────────────────────────────────────────────── */
+  function majEtatReseau() {
+    var badge = el('etatReseau');
+    badge.className = 'etat-reseau ' + (navigator.onLine ? 'en-ligne' : 'hors-ligne');
+    badge.textContent = navigator.onLine ? 'en ligne' : 'hors ligne';
+  }
+  window.addEventListener('online', function () { majEtatReseau(); chargerDepuisServeur(); viderFileAttente(); });
+  window.addEventListener('offline', majEtatReseau);
+
+  /* ── Démarrage ─────────────────────────────────────────────────────────── */
+  function demarrer() {
+    el('date').value = dateDuJour();
+
+    construirePastilles('pillsType', 'data-type', TYPES_INTERVENTION, 'type');
+    construirePastilles('pillsStatut', 'data-statut', STATUTS_FINANCIERS, 'statut');
+    construirePastilles('pillsRaison', 'data-raison', RAISONS_OFFERT, 'raison');
+    construirePastilles('pillsReglement', 'data-reglement', REGLEMENTS, 'reglement');
+    // Hors ligne, la restitution se fait sur la dernière liste reçue (datée).
+    if (!prendreCacheDossiers()) remplirDossiers();
+
+    // Tout champ du formulaire qui bouge rafraîchit l'écran (mentions, reste,
+    // avertissements) et fait resigner si la fiche signée a changé. Hors du compte :
+    // le pavé de signature, les réglages, et les champs photo (traités à part).
+    ['input', 'change'].forEach(function (evenement) {
+      document.addEventListener(evenement, function (e) {
+        var cible = e.target;
+        if (!cible || cible.type === 'file') return;
+        if (cible.closest && cible.closest('#modaleSignature, details.reglages')) return;
+        maj();
+      });
+    });
+    // Un email retouché après vérification n'est plus vérifié (écouteur propre au champ :
+    // il passe avant celui du document).
+    el('email').addEventListener('input', function () { el('emailVerifie').checked = false; });
+    el('lieuIntervention').addEventListener('input', rechercherLieu);
+    el('lieuIntervention').addEventListener('focus', function () { afficherSuggestionsLieu([]); });
+    // Différé : un toucher sur une proposition doit arriver avant que la liste disparaisse.
+    el('lieuIntervention').addEventListener('blur', function () { setTimeout(masquerSuggestionsLieu, 400); });
+    // Recocher « Même adresse » oublie la position relevée : elle ne doit pas revenir au décochage.
+    el('memeAdresse').addEventListener('change', function () {
+      if (el('memeAdresse').checked) { lieuGps = null; majEtatLieu(); }
+    });
+    el('dossier').addEventListener('change', function () {
+      var d = dossierChoisi();
+      if (d && !valeur('objet') && d.objet) el('objet').value = d.objet;
+      // L'email du dossier est repris, mais JAMAIS tenu pour vérifié : Frédéric le
+      // relit avec le client avant de cocher.
+      if (d) {
+        el('email').value = String((d.client && d.client.email) || '');
+        el('emailVerifie').checked = false;
+      }
+      // Lieu du dossier : la pièce peut être rendue ailleurs, il reste modifiable.
+      lieuDepuisDossier(d);
+      // Reste dû sur le dossier : la restitution est payante de ce reste (modifiable).
+      // Rien de dû : aucun préremplissage financier.
+      var reste = d ? Number((d.finances || {}).reste) || 0 : 0;
+      if (reste > 0) {
+        choix.statut = 'Payant';
+        el('total').value = Math.round(reste) === reste ? String(reste) : reste.toFixed(2).replace('.', ',');
+      }
+      majDossier();
+      maj();
+    });
+
+    idEnvoi = nouvelIdEnvoi();
+    el('reglageUrl').value = urlApi();
+    majEtatCle();
+    afficherVersionScript('');
+    majEtatReseau();
+    majBoutonsPhotos(false);
+    maj();
+    enregistrerServiceWorker();
+    // Demande que le navigateur ne purge pas IndexedDB sous la pression de place (résultat ignoré).
+    try {
+      if (navigator.storage && typeof navigator.storage.persist === 'function') {
+        navigator.storage.persist().catch(function () {});
+      }
+    } catch (e) { /* indisponible */ }
+    el('listeBloquees').addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('button') : null;
+      if (!b) return;
+      if (b.hasAttribute('data-reessayer')) reessayerBloquee(b.getAttribute('data-reessayer'));
+      else if (b.hasAttribute('data-supprimer')) supprimerBloquee(b.getAttribute('data-supprimer'));
+    });
+    afficherEnvoyees();
+    majFileAttente();
+
+    // Dire tout de suite qu'il manque un réglage, plutôt qu'à la première fiche.
+    if (!reglagesComplets()) {
+      afficherMessage('err', 'Appareil pas encore réglé : ouvrez « Réglages de l\'appareil » en bas de page ' +
+        'et saisissez l\'adresse de l\'application (URL en /exec) et la clé d\'accès.');
+      document.querySelector('details.reglages').open = true;
+      return;
+    }
+    chargerDepuisServeur();
+    // Fiches restées sur le téléphone (page fermée hors ligne) : elles repartent.
+    viderFileAttente();
+  }
+
+  demarrer();
+</script>
+
+</body>
+</html>
