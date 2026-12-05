@@ -418,7 +418,7 @@
     <div>
       <h1>Fiche d'intervention</h1>
       <div class="topbar-sub">EKAYE — chez le client</div>
-      <div class="topbar-sub" id="versionTitre">Page v5 du 05/12/2026 à 15:45 · Script @?</div>
+      <div class="topbar-sub" id="versionTitre">Page v6 du 05/12/2026 à 17:16 · Script @?</div>
     </div>
     <div class="etat-reseau en-ligne" id="etatReseau">en ligne</div>
   </div>
@@ -644,9 +644,20 @@
         <input type="time" class="fv" id="rdvHeure" step="300">
       </div>
     </div>
-    <div class="fb">
-      <div class="fl">Lieu</div>
-      <input type="text" class="fv" id="rdvLieu">
+    <div class="duo">
+      <div class="fb" style="flex:0 0 40%">
+        <div class="fl">Lieu du RDV</div>
+        <select class="fv" id="rdvLieuType">
+          <option value="">— aucun —</option>
+          <option value="client">Chez le client</option>
+          <option value="atelier">Atelier</option>
+          <option value="autre">Autre…</option>
+        </select>
+      </div>
+      <div class="fb">
+        <div class="fl">Adresse (modifiable)</div>
+        <input type="text" class="fv" id="rdvLieu" placeholder="Choisir un lieu, ou taper une adresse">
+      </div>
     </div>
     <div class="fb">
       <div class="fl">Objet</div>
@@ -741,7 +752,7 @@
     </div>
   </details>
 
-  <div class="pied" id="versionPage">Page v5 · Script @?</div>
+  <div class="pied" id="versionPage">Page v6 · Script @?</div>
 
 </div>
 
@@ -1093,8 +1104,8 @@ function texteEmail_(fiche, numero, pourClient, raison) {
   /* ── Configuration ─────────────────────────────────────────────────────── */
   // À monter avec chaque publication : c'est le seul moyen, depuis le téléphone, de
   // savoir s'il sert encore l'ancienne page.
-  var VERSION_PAGE = 'v5';
-  var DATE_PAGE = '05/12/2026 à 15:45';  // à mettre à jour avec VERSION_PAGE à chaque publication
+  var VERSION_PAGE = 'v6';
+  var DATE_PAGE = '05/12/2026 à 17:16';  // à mettre à jour avec VERSION_PAGE à chaque publication
 
   // { url, cle } — saisis une fois par appareil. La page est publique : rien de tout
   // cela n'est écrit dans son code.
@@ -2092,10 +2103,30 @@ function texteEmail_(fiche, numero, pourClient, raison) {
   }
 
   /* ── La fiche ──────────────────────────────────────────────────────────── */
+  // Lieu du RDV, comme dans le CRM : « Chez le client » reprend l'adresse du client, « Atelier »
+  // celle de l'atelier, « Autre… » laisse taper ; l'adresse reste modifiable dans tous les cas.
+  // Le texte imprimé reprend le préfixe du CRM (texteLieu_) : « Chez le client : … », « Atelier : … ».
+  var ADRESSE_ATELIER = '40 Chemin de Carré, 33500 Libourne';
+  function remplirLieuRdv() {
+    var type = el('rdvLieuType').value, champ = el('rdvLieu');
+    if (type === 'client') champ.value = valeur('adresse');
+    else if (type === 'atelier') champ.value = ADRESSE_ATELIER;
+    else if (type === 'autre') { champ.value = ''; if (champ.focus) champ.focus(); }
+    else champ.value = '';
+    maj();
+  }
+  function texteLieuRdv(type, adresse) {
+    if (!adresse) return '';
+    if (type === 'client') return 'Chez le client : ' + adresse;
+    if (type === 'atelier') return 'Atelier : ' + adresse;
+    return adresse;
+  }
   function lireRdv() {
     var date = valeur('rdvDate');
     if (!date) return null;
-    return { date: date, heure: valeur('rdvHeure'), lieu: valeur('rdvLieu'), objet: valeur('rdvObjet') };
+    var type = el('rdvLieuType').value, adresse = valeur('rdvLieu');
+    return { date: date, heure: valeur('rdvHeure'), lieuType: type, adresse: adresse,
+      lieu: texteLieuRdv(type, adresse), objet: valeur('rdvObjet') };
   }
 
   function construireFiche() {
@@ -2604,7 +2635,7 @@ function texteEmail_(fiche, numero, pourClient, raison) {
   function viderFormulaire() {
     choix.type = ''; choix.statut = ''; choix.raison = ''; choix.reglement = '';
     ['nom', 'prenom', 'telephone', 'adresse', 'email', 'objet', 'constat', 'reserves', 'delaiIndicatif',
-      'precisionRaison', 'total', 'rdvDate', 'rdvHeure', 'rdvLieu', 'rdvObjet'].forEach(function (id) { el(id).value = ''; });
+      'precisionRaison', 'total', 'rdvDate', 'rdvHeure', 'rdvLieuType', 'rdvLieu', 'rdvObjet'].forEach(function (id) { el(id).value = ''; });
     remettreLieuAZero();
     oublierClient();
     el('emailVerifie').checked = false;
@@ -2681,6 +2712,7 @@ function texteEmail_(fiche, numero, pourClient, raison) {
     el('memeAdresse').addEventListener('change', function () {
       if (el('memeAdresse').checked) { lieuGps = null; majEtatLieu(); }
     });
+    el('rdvLieuType').addEventListener('change', remplirLieuRdv);
     el('dossier').addEventListener('change', function () {
       var d = dossierChoisi();
       if (d && !valeur('objet') && d.objet) el('objet').value = d.objet;
