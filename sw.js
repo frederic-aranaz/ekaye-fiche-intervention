@@ -10,7 +10,7 @@
  */
 'use strict';
 
-var CACHE = 'fiche-v10';
+var CACHE = 'fiche-v11';
 var FICHIERS = ['./', 'index.html', 'manifest.webmanifest', 'icone.svg', 'apple-touch-icon.png',
   'icone-192.png', 'icone-512.png', 'banniere.jpg'];
 

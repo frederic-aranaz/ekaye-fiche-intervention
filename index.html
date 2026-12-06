@@ -425,7 +425,7 @@
     <div>
       <h1>Fiche d'intervention</h1>
       <div class="topbar-sub">EKAYE — chez le client</div>
-      <div class="topbar-sub" id="versionTitre">Page v10 du 06/12/2026 à 13:28 · Script @?</div>
+      <div class="topbar-sub" id="versionTitre">Page v11 du 06/12/2026 à 16:55 · Script @?</div>
     </div>
     <div class="etat-reseau en-ligne" id="etatReseau">en ligne</div>
   </div>
@@ -792,7 +792,7 @@
     </div>
   </details>
 
-  <div class="pied" id="versionPage">Page v10 · Script @?</div>
+  <div class="pied" id="versionPage">Page v11 · Script @?</div>
 
 </div>
 
@@ -960,9 +960,14 @@ function estDecharge_(fiche) {
   return !!fiche && (fiche.type === 'Enlèvement' || (fiche.type === 'SAV' && fiche.objetEmporte === true));
 }
 
-/** INT-AAAA-NNN suivant pour l'année, parmi les numéros existants. */
-function numeroSuivant_(annee, numerosExistants) {
-  const motif = new RegExp('^INT-' + annee + '-(\\d{3,})$');
+/**
+ * INT-AAAA-MM-JJ-NN suivant pour le jour de réception (`jourIso` « AAAA-MM-JJ », heure de Paris),
+ * parmi les numéros existants : compteur du jour sur 2 chiffres (3 au-delà de 99). Les numéros
+ * de l'ancien format (INT-AAAA-NNN) restent valables ailleurs mais ne comptent pas ici.
+ */
+function numeroSuivant_(jourIso, numerosExistants) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(jourIso))) throw new Error('Jour de numérotation illisible : ' + jourIso);
+  const motif = new RegExp('^INT-' + jourIso + '-(\\d{2,})$');
   let max = 0;
   const liste = numerosExistants || [];
   for (let i = 0; i < liste.length; i++) {
@@ -970,7 +975,7 @@ function numeroSuivant_(annee, numerosExistants) {
     if (m) max = Math.max(max, parseInt(m[1], 10));
   }
   const n = String(max + 1);
-  return 'INT-' + annee + '-' + ('000' + n).slice(-Math.max(3, n.length));
+  return 'INT-' + jourIso + '-' + ('00' + n).slice(-Math.max(2, n.length));
 }
 
 /**
@@ -1165,8 +1170,8 @@ function texteEmail_(fiche, numero, pourClient, raison) {
   /* ── Configuration ─────────────────────────────────────────────────────── */
   // À monter avec chaque publication : c'est le seul moyen, depuis le téléphone, de
   // savoir s'il sert encore l'ancienne page.
-  var VERSION_PAGE = 'v10';
-  var DATE_PAGE = '06/12/2026 à 13:28';  // à mettre à jour avec VERSION_PAGE à chaque publication
+  var VERSION_PAGE = 'v11';
+  var DATE_PAGE = '06/12/2026 à 16:55';  // à mettre à jour avec VERSION_PAGE à chaque publication
 
   // { url, cle } — saisis une fois par appareil. La page est publique : rien de tout
   // cela n'est écrit dans son code.
