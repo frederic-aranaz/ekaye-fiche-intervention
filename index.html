@@ -425,7 +425,7 @@
     <div>
       <h1>Fiche d'intervention</h1>
       <div class="topbar-sub">EKAYE — chez le client</div>
-      <div class="topbar-sub" id="versionTitre">Page v8 du 05/12/2026 à 17:51 · Script @?</div>
+      <div class="topbar-sub" id="versionTitre">Page v9 du 06/12/2026 à 12:24 · Script @?</div>
     </div>
     <div class="etat-reseau en-ligne" id="etatReseau">en ligne</div>
   </div>
@@ -613,7 +613,7 @@
 
   <!-- ── Finances ── -->
   <div class="section">
-    <div class="sec-title">&#128182; Finances</div>
+    <div class="sec-title">&#128182; Règlement</div>
     <div class="fb">
       <div class="fl">Statut <span class="oblig">*</span></div>
       <div class="pills" id="pillsStatut"></div>
@@ -770,7 +770,7 @@
     </div>
   </details>
 
-  <div class="pied" id="versionPage">Page v8 · Script @?</div>
+  <div class="pied" id="versionPage">Page v9 · Script @?</div>
 
 </div>
 
@@ -1080,7 +1080,7 @@ function htmlFiche_(fiche, numero, photosUrls, signatures, meta) {
     bloc('Réserves', fiche.reserves) +
     bloc('Délai indicatif', fiche.delaiIndicatif) +
     (rdv ? bloc('Rendez-vous', [rdv.date ? dateFr_(rdv.date) : '', rdv.heure, rdv.lieu, rdv.objet].filter(Boolean).join(' — ')) : '') +
-    bloc('Finances', ligneFinances_(fiche)) +
+    bloc('Règlement', ligneFinances_(fiche)) +
     (photos ? '<h2>Photos</h2><div>' + photos + '</div>' : '') +
     (mentions ? '<h2>Mentions</h2><p class="mentions">' + esc_(mentions) + '</p>' : '') +
     '<table width="100%"><tr><td><p>Le client : ' + esc_((fiche.signatureClient || {}).signePar) + '</p>' +
@@ -1127,8 +1127,8 @@ function texteEmail_(fiche, numero, pourClient, raison) {
   /* ── Configuration ─────────────────────────────────────────────────────── */
   // À monter avec chaque publication : c'est le seul moyen, depuis le téléphone, de
   // savoir s'il sert encore l'ancienne page.
-  var VERSION_PAGE = 'v8';
-  var DATE_PAGE = '05/12/2026 à 17:51';  // à mettre à jour avec VERSION_PAGE à chaque publication
+  var VERSION_PAGE = 'v9';
+  var DATE_PAGE = '06/12/2026 à 12:24';  // à mettre à jour avec VERSION_PAGE à chaque publication
 
   // { url, cle } — saisis une fois par appareil. La page est publique : rien de tout
   // cela n'est écrit dans son code.
