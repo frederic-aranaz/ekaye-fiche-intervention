@@ -148,6 +148,10 @@
       font-weight: 600;
     }
 
+    /* ── Mes interventions : une tâche In situ du CRM par ligne ── */
+    .taches { list-style: none; margin: 0 0 0.6rem; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+    .taches .pill { width: 100%; text-align: left; }
+
     /* ── Cases à cocher (email vérifié, objet emporté) ── */
     .case {
       background: var(--bg-card2);
@@ -421,7 +425,7 @@
     <div>
       <h1>Fiche d'intervention</h1>
       <div class="topbar-sub">EKAYE — chez le client</div>
-      <div class="topbar-sub" id="versionTitre">Page v7 du 05/12/2026 à 17:19 · Script @?</div>
+      <div class="topbar-sub" id="versionTitre">Page v8 du 05/12/2026 à 17:51 · Script @?</div>
     </div>
     <div class="etat-reseau en-ligne" id="etatReseau">en ligne</div>
   </div>
@@ -440,6 +444,17 @@
     <div class="aide" style="margin: -0.4rem 0 0.4rem">Refusées par le serveur : elles restent sur le téléphone
       et ne repartent pas d'elles-mêmes. Corrigez la cause (réglages, dossier…), puis « Réessayer ».</div>
     <ul class="envoyees" id="listeBloquees"></ul>
+  </div>
+
+  <!-- ── Mes interventions (tâches « In situ » du CRM) ── -->
+  <!-- La liste vient du CRM par le serveur de la fiche (tachesInSitu) ; gardée sur le
+       téléphone pour le hors ligne, avec sa date. En choisir une remplit le client, l'objet
+       et le lieu ; « Nouvelle intervention » repart d'une saisie à la main. Pas en restitution. -->
+  <div class="section" id="sectionTaches">
+    <div class="sec-title">&#128197; Mes interventions</div>
+    <ul class="taches" id="listeTaches"></ul>
+    <div class="aide" id="etatTaches"></div>
+    <button type="button" class="btn-second" id="btnNouvelleIntervention" onclick="nouvelleIntervention()">+ Nouvelle intervention</button>
   </div>
 
   <!-- ── Type ── -->
@@ -755,7 +770,7 @@
     </div>
   </details>
 
-  <div class="pied" id="versionPage">Page v7 · Script @?</div>
+  <div class="pied" id="versionPage">Page v8 · Script @?</div>
 
 </div>
 
@@ -1112,8 +1127,8 @@ function texteEmail_(fiche, numero, pourClient, raison) {
   /* ── Configuration ─────────────────────────────────────────────────────── */
   // À monter avec chaque publication : c'est le seul moyen, depuis le téléphone, de
   // savoir s'il sert encore l'ancienne page.
-  var VERSION_PAGE = 'v7';
-  var DATE_PAGE = '05/12/2026 à 17:19';  // à mettre à jour avec VERSION_PAGE à chaque publication
+  var VERSION_PAGE = 'v8';
+  var DATE_PAGE = '05/12/2026 à 17:51';  // à mettre à jour avec VERSION_PAGE à chaque publication
 
   // { url, cle } — saisis une fois par appareil. La page est publique : rien de tout
   // cela n'est écrit dans son code.
@@ -1133,6 +1148,7 @@ function texteEmail_(fiche, numero, pourClient, raison) {
   var MAGASIN_FILE = 'file_attente';
   var CLE_DOSSIERS = 'ekaye_fiche_dossiers';     // { dossiers, date ISO }
   var CLE_ENVOYEES = 'ekaye_fiche_envoyees';     // [{ numero, nom, type, date, emailClient, client }]
+  var CLE_TACHES = 'ekaye_fiche_taches';         // { taches (tâches In situ du CRM), date ISO }
   var MAX_ENVOYEES = 10;
   // Six photos sur un réseau faible : on laisse le temps, mais pas l'éternité.
   var DELAI_ENVOI_MS = 60000;
@@ -1156,6 +1172,11 @@ function texteEmail_(fiche, numero, pourClient, raison) {
   var clientMinuteur = null;       // frappe dans Nom / Prénom : chercherClients après 300 ms de calme
   var clientRecherche = 0;         // idem lieuRecherche, pour les clients
   var cleClient = '';              // contact choisi (email:… / tel:…) ; '' = client saisi à la main
+  var taches = [];                 // tâches In situ du CRM : [{ id, cle, nom, titre, echeance, heure, lieu, … }]
+  var tachesChargees = false;      // vrai quand la liste vient du serveur à l'instant
+  var dateListeTaches = '';        // date ISO de la liste tirée du cache ; '' = liste fraîche
+  var tacheId = '';                // tâche CRM choisie ; '' = nouvelle intervention (saisie à la main)
+  var titreTache = '';             // titre repris dans l'objet, pour le remplacer au changement de tâche
   var compteurPaiements = 0;
 
   /* ── Petits outils ─────────────────────────────────────────────────────── */
@@ -1634,6 +1655,7 @@ function texteEmail_(fiche, numero, pourClient, raison) {
       if (rep && rep.ok && rep.version) afficherVersionScript(rep.version);
     }).catch(function () { /* injoignable : le pied garde « @? » */ });
     chargerDossiers();
+    chargerTaches();
   }
 
   /* ── Dossiers ouverts (restitution) ────────────────────────────────────── */
@@ -1708,6 +1730,176 @@ function texteEmail_(fiche, numero, pourClient, raison) {
       (d.date ? ' · ouvert le ' + dateFr_(String(d.date).slice(0, 10)) : '') +
       ' · total ' + euros_(Number(f.total) || 0) + ' — encaissé ' + euros_(Number(f.encaisse) || 0) +
       ' — reste dû ' + euros_(Number(f.reste) || 0) + '.';
+  }
+
+  /* ── Mes interventions (tâches In situ du CRM) ──────────────────────────── */
+  // Le serveur de la fiche relaie tachesPourFiche du CRM. La dernière liste reçue est gardée
+  // (localStorage, datée) : chez un client sans réseau, la fiche part quand même de sa tâche.
+  // Tout est au mieux : en erreur, la ligne d'état le dit et la saisie à la main reste.
+  // Délai de l'appel (même mécanisme que l'envoi d'une fiche) : au-delà, « CRM injoignable ».
+  var DELAI_TACHES_MS = 60000;
+  var numeroTaches = 0;            // seule la réponse au dernier appel est appliquée
+  function chargerTaches() {
+    var numero = ++numeroTaches;
+    // Une liste est déjà à l'écran (gardée ou fraîche) : elle reste, avec sa date, le temps de la mise à jour.
+    el('etatTaches').textContent = tachesChargees || dateListeTaches
+      ? texteEtatTaches().replace(/\.$/, '') + ' — mise à jour…'
+      : 'Chargement des interventions…';
+    return appelApi('tachesInSitu', null, DELAI_TACHES_MS).then(function (rep) {
+      if (numero !== numeroTaches) return;
+      if (!rep || !rep.ok || !Array.isArray(rep.taches)) throw new Error(String((rep && rep.erreur) || 'réponse illisible'));
+      taches = tachesPropres(rep.taches);
+      tachesChargees = true;
+      dateListeTaches = '';
+      ecrireJson(CLE_TACHES, { taches: taches, date: new Date().toISOString() });
+      afficherTaches();
+    }).catch(function (e) {
+      if (numero !== numeroTaches) return;
+      var cause = e.delai ? 'CRM injoignable' : e.illisible ? 'réponse illisible' : String(e.message).replace(/\.$/, '');
+      var raison = 'Interventions indisponibles (' + cause + ')';
+      if (!tachesChargees && !dateListeTaches) prendreCacheTaches();
+      if (tachesChargees || dateListeTaches) {
+        afficherTaches();
+        el('etatTaches').textContent = raison + ' : ' + el('etatTaches').textContent;
+      } else {
+        el('etatTaches').textContent = raison + '.';
+      }
+    });
+  }
+
+  function tachesPropres(liste) {
+    return (Array.isArray(liste) ? liste : []).filter(function (t) {
+      return t && typeof t === 'object' && texteClient(t.id) !== '';
+    });
+  }
+
+  // La dernière liste reçue, datée. Rend faux s'il n'y en a pas.
+  function prendreCacheTaches() {
+    var c = lireJson(CLE_TACHES, null);
+    if (!c || !Array.isArray(c.taches) || !c.date) return false;
+    taches = tachesPropres(c.taches);
+    dateListeTaches = c.date;
+    afficherTaches();
+    return true;
+  }
+
+  // « 08/12 à 14:30 » (RDV) ou « 08/12 » (tâche sans heure), depuis l'échéance ISO du CRM.
+  function quandTache(t) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(t.echeance || ''));
+    var jour = m ? m[3] + '/' + m[2] : '?';
+    return jour + (texteClient(t.heure) ? ' à ' + texteClient(t.heure) : '');
+  }
+
+  // textContent partout : rien de ce que renvoie le CRM n'est interprété comme du HTML.
+  function afficherTaches() {
+    var ul = el('listeTaches');
+    ul.innerHTML = '';
+    taches.forEach(function (t) {
+      var li = document.createElement('li');
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pill' + (String(t.id) === tacheId ? ' on' : '');
+      b.setAttribute('data-tache', String(t.id));
+      b.textContent = [quandTache(t), texteClient(t.nom) || '?', texteClient(t.titre)].filter(Boolean).join(' — ');
+      b.addEventListener('click', function () { choisirTache(String(t.id)); });
+      li.appendChild(b);
+      ul.appendChild(li);
+    });
+    el('etatTaches').textContent = texteEtatTaches();
+  }
+  function texteEtatTaches() {
+    var date = dateListeTaches ? ' — liste du ' + jourHeure(dateListeTaches) : '';
+    return taches.length
+      ? taches.length + ' intervention(s) In situ' + date + '.'
+      : 'Aucune intervention In situ prévue' + date + '.';
+  }
+
+  // « Jeanne PINGUET » -> prénom « Jeanne », nom « PINGUET » : le CRM écrit le nom en capitales.
+  // Sans mot en capitales (« Garage du Centre »), le tout va dans Nom.
+  function nomEtPrenom(complet) {
+    var mots = texteClient(complet).split(/\s+/).filter(Boolean);
+    var capitales = function (m) { return /\p{L}/u.test(m) && m === m.toUpperCase() && m.length > 1; };
+    var debut = 0;
+    while (debut < mots.length && !capitales(mots[debut])) debut++;
+    var fin = debut;
+    while (fin < mots.length && capitales(mots[fin])) fin++;
+    // Prénom(s) puis NOM, et rien après : sinon on ne devine pas.
+    if (debut === 0 || debut === mots.length || fin !== mots.length) return { nom: mots.join(' '), prenom: '' };
+    return { nom: mots.slice(debut).join(' '), prenom: mots.slice(0, debut).join(' ') };
+  }
+
+  // Adresse du lieu de la tâche, sans le préfixe du CRM. Seuls deux préfixes existent : ceux de
+  // texteLieu_ (CRM, Logique.js) — 'client' → « Chez le client : », 'atelier' → « Atelier : » ;
+  // tout autre lieu y est l'adresse telle quelle. (Même retrait que lieuTache, CRM Index.html.)
+  function adresseLieuTache(lieu) {
+    var adresse = texteClient(lieu).replace(/^(chez le client|atelier)\s*:\s*/i, '');
+    return /^(in[\s-]*situ|chez\s+le\s+client)$/i.test(adresse) ? '' : adresse;
+  }
+  function memesAdresses(a, b) {
+    var n = function (x) { return pourRecherche(x).replace(/[\s,]+/g, ' ').trim(); };
+    return n(a) === n(b);
+  }
+
+  // La tâche choisie remplit le client (email JAMAIS tenu pour vérifié), l'objet s'il est vide
+  // (ou s'il venait de la tâche précédente) et le lieu. Tout reste modifiable. Passe par maj() :
+  // si la fiche était signée et qu'elle change, les signatures tombent.
+  function choisirTache(id) {
+    var t = null;
+    for (var i = 0; i < taches.length; i++) if (String(taches[i].id) === id) t = taches[i];
+    if (!t) return;
+    // Le CRM sépare prénom et nom de famille (prenom / nomFamille) ; d'un CRM plus ancien,
+    // seul le nom complet arrive et le prénom est deviné.
+    var np = texteClient(t.nomFamille) ? { nom: texteClient(t.nomFamille), prenom: texteClient(t.prenom) } : nomEtPrenom(t.nom);
+    el('nom').value = np.nom;
+    el('prenom').value = np.prenom;
+    el('email').value = texteClient(t.email);
+    el('telephone').value = texteClient(t.telephone);
+    el('adresse').value = texteClient(t.adresse);
+    el('emailVerifie').checked = false;
+    oublierClient();
+    cleClient = texteClient(t.cle);
+    var objet = valeur('objet');
+    if (!objet || (titreTache && objet === titreTache)) {
+      el('objet').value = texteClient(t.titre);
+      titreTache = texteClient(t.titre);
+    }
+    remettreLieuAZero();
+    var lieu = adresseLieuTache(t.lieu);
+    if (lieu && !memesAdresses(lieu, t.adresse)) {
+      el('memeAdresse').checked = false;
+      el('lieuIntervention').value = lieu;
+    }
+    tacheId = id;
+    marquerTache();
+    maj();
+  }
+
+  // Remise à zéro de la tâche (fiche neuve) : rien d'autre ne bouge.
+  function oublierTache() {
+    tacheId = '';
+    titreTache = '';
+    marquerTache();
+  }
+  // Ligne de la tâche choisie en évidence ; la ligne d'état (date, erreur) ne bouge pas.
+  function marquerTache() {
+    Array.prototype.forEach.call(el('listeTaches').querySelectorAll('[data-tache]'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-tache') === tacheId);
+    });
+  }
+
+  // « Nouvelle intervention » : plus de tâche. Ce que la tâche avait rempli est effacé ; une
+  // saisie à la main en cours (aucune tâche choisie) est gardée.
+  function nouvelleIntervention() {
+    if (tacheId) {
+      ['nom', 'prenom', 'email', 'telephone', 'adresse'].forEach(function (id) { el(id).value = ''; });
+      if (titreTache && valeur('objet') === titreTache) el('objet').value = '';
+      el('emailVerifie').checked = false;
+      oublierClient();
+      remettreLieuAZero();
+    }
+    oublierTache();
+    maj();
+    if (el('nom').focus) el('nom').focus();
   }
 
   /* ── Lieu d'intervention ───────────────────────────────────────────────── */
@@ -2050,6 +2242,8 @@ function texteEmail_(fiche, numero, pourClient, raison) {
       b.textContent = v;
       b.addEventListener('click', function () {
         if (cleChoix === 'type' && (choix.type === 'Restitution') !== (v === 'Restitution')) remettreLieuAZero();
+        // Restitution : la fiche part du dossier d'origine (cle comprise), jamais d'une tâche.
+        if (cleChoix === 'type' && v === 'Restitution') oublierTache();
         choix[cleChoix] = v;
         if (cleChoix === 'reglement' && v !== 'Plus tard' && !el('paiements').children.length) ajouterLignePaiement();
         if (cleChoix === 'type' && v === 'Restitution' && !dossiersCharges) chargerDepuisServeur();
@@ -2155,7 +2349,7 @@ function texteEmail_(fiche, numero, pourClient, raison) {
       idEnvoi: idEnvoi,
       type: type,
       dossier: restitution ? valeur('dossier') : '',
-      tacheId: '',
+      tacheId: restitution ? '' : tacheId,
       client: client,
       // Case cochée : '' = même adresse que le client (lieuEffectif_ prend alors l'adresse).
       lieuIntervention: el('memeAdresse').checked ? '' : valeur('lieuIntervention'),
@@ -2229,6 +2423,7 @@ function texteEmail_(fiche, numero, pourClient, raison) {
     majPastilles('pillsRaison', 'data-raison', choix.raison);
     majPastilles('pillsReglement', 'data-reglement', choix.reglement);
 
+    montrer('sectionTaches', !restitution);
     montrer('blocEmporte', type === 'SAV');
     montrer('blocDossiers', restitution);
     montrer('blocSaisieClient', !restitution);
@@ -2646,6 +2841,7 @@ function texteEmail_(fiche, numero, pourClient, raison) {
       'precisionRaison', 'total', 'rdvDate', 'rdvHeure', 'rdvLieuType', 'rdvLieu', 'rdvObjet'].forEach(function (id) { el(id).value = ''; });
     remettreLieuAZero();
     oublierClient();
+    oublierTache();
     el('emailVerifie').checked = false;
     el('objetEmporte').checked = false;
     el('dossier').value = '';
@@ -2688,6 +2884,11 @@ function texteEmail_(fiche, numero, pourClient, raison) {
     construirePastilles('pillsReglement', 'data-reglement', REGLEMENTS, 'reglement');
     // Hors ligne, la restitution se fait sur la dernière liste reçue (datée).
     if (!prendreCacheDossiers()) remplirDossiers();
+    // Hors ligne, la liste des interventions est la dernière reçue (datée).
+    if (!prendreCacheTaches()) {
+      el('etatTaches').textContent = navigator.onLine && reglagesComplets() ? ''
+        : 'Aucune liste des interventions gardée sur ce téléphone : saisie à la main.';
+    }
 
     // Tout champ du formulaire qui bouge rafraîchit l'écran (mentions, reste,
     // avertissements) et fait resigner si la fiche signée a changé. Hors du compte :
