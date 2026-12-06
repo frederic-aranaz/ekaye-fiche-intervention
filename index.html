@@ -425,7 +425,7 @@
     <div>
       <h1>Fiche d'intervention</h1>
       <div class="topbar-sub">EKAYE — chez le client</div>
-      <div class="topbar-sub" id="versionTitre">Page v9 du 06/12/2026 à 12:24 · Script @?</div>
+      <div class="topbar-sub" id="versionTitre">Page v10 du 06/12/2026 à 13:28 · Script @?</div>
     </div>
     <div class="etat-reseau en-ligne" id="etatReseau">en ligne</div>
   </div>
@@ -444,6 +444,28 @@
     <div class="aide" style="margin: -0.4rem 0 0.4rem">Refusées par le serveur : elles restent sur le téléphone
       et ne repartent pas d'elles-mêmes. Corrigez la cause (réglages, dossier…), puis « Réessayer ».</div>
     <ul class="envoyees" id="listeBloquees"></ul>
+  </div>
+
+  <!-- ── À encaisser : solde d'un dossier (reste dû > 0), sans signature ──
+       La liste est celle des dossiers (serveur, sinon la dernière reçue, datée). Le solde validé
+       part par la même file d'attente que les fiches : hors ligne, il attend sur le téléphone. -->
+  <button type="button" class="btn-second" id="btnAEncaisser" style="margin-bottom:0.75rem" onclick="ouvrirAEncaisser()">&#128176; À encaisser</button>
+  <div class="section" id="sectionAEncaisser" style="display:none">
+    <div class="sec-title">&#128176; À encaisser</div>
+    <ul class="taches" id="listeAEncaisser"></ul>
+    <div class="aide" id="etatAEncaisser"></div>
+    <div id="blocSolde" style="display:none; margin-top:0.75rem">
+      <div class="info" id="infoSolde"></div>
+      <div class="fb">
+        <div class="fl">Paiement(s) reçu(s)</div>
+        <div id="soldePaiements"></div>
+        <button type="button" class="btn-second" id="btnAjouterSolde" onclick="ajouterLigneSolde('')">+ Ajouter un mode</button>
+      </div>
+      <div class="bloquee-actions">
+        <button type="button" class="btn-second" id="btnValiderSolde" onclick="validerSolde()">Solde encaissé</button>
+        <button type="button" class="btn-second" id="btnAnnulerSolde" onclick="fermerSolde()">Annuler</button>
+      </div>
+    </div>
   </div>
 
   <!-- ── Mes interventions (tâches « In situ » du CRM) ── -->
@@ -632,7 +654,7 @@
 
     <div id="blocPayant" style="display:none">
       <div class="fb">
-        <div class="fl">Total (€) <span class="oblig">*</span></div>
+        <div class="fl"><span id="libelleTotal">Total (€)</span> <span class="oblig">*</span></div>
         <input type="text" class="fv" id="total" inputmode="decimal" placeholder="ex. 120,00">
         <div class="aide" id="soldeDossier" style="display:none"></div>
       </div>
@@ -770,7 +792,7 @@
     </div>
   </details>
 
-  <div class="pied" id="versionPage">Page v9 · Script @?</div>
+  <div class="pied" id="versionPage">Page v10 · Script @?</div>
 
 </div>
 
@@ -894,6 +916,8 @@ function validerFiche_(fiche, dossiersOuverts) {
   if (fiche.statut === 'Payant') {
     const total = montant_(fiche.total);
     if (total === null || total <= 0) throw new Error('Une prestation payante exige un total supérieur à zéro.');
+    // Restitution au total final : moins que ce qui est déjà encaissé, c'est rendre de l'argent.
+    if (centimes_(total) < centimes_(dejaEncaisse_(fiche))) throw new Error('Remboursement : à faire à la main.');
     if (REGLEMENTS.indexOf(fiche.reglement) < 0) throw new Error('Mode de règlement manquant ou inconnu.');
     if (fiche.reglement !== 'Plus tard') {
       const paiements = fiche.paiements || [];
@@ -904,12 +928,13 @@ function validerFiche_(fiche, dossiersOuverts) {
         if (m === null || m <= 0) throw new Error('Montant de paiement manquant.');
       }
       const somme = centimes_(sommePaiements_(fiche));
-      const centTotal = centimes_(total);
+      const centTotal = centimes_(total) - centimes_(dejaEncaisse_(fiche));
+      const libelle = dejaEncaisse_(fiche) > 0 ? 'le reste dû' : 'le total';
       if (fiche.reglement === 'Sur place' && somme !== centTotal) {
-        throw new Error('Les paiements (' + somme / 100 + ') doivent égaler le total (' + total + ') pour un règlement sur place.');
+        throw new Error('Les paiements (' + somme / 100 + ') doivent égaler ' + libelle + ' (' + centTotal / 100 + ') pour un règlement sur place.');
       }
       if (fiche.reglement === 'Acompte' && somme > centTotal) {
-        throw new Error('L\'acompte (' + somme / 100 + ') dépasse le total (' + total + ').');
+        throw new Error('L\'acompte (' + somme / 100 + ') dépasse ' + libelle + ' (' + centTotal / 100 + ').');
       }
     }
   }
@@ -948,11 +973,24 @@ function numeroSuivant_(annee, numerosExistants) {
   return 'INT-' + annee + '-' + ('000' + n).slice(-Math.max(3, n.length));
 }
 
-/** { total, encaisse, reste } — Compris/Offert : tout à 0 ; Plus tard : encaissé 0. */
+/**
+ * Restitution au « Total final » (page v10) : ce que le dossier a déjà reçu avant elle
+ * (`dejaEncaisse`, recalculé par le serveur). 0 pour toute autre fiche, et pour une restitution
+ * d'une page plus ancienne (son total était alors le reste dû du dossier).
+ */
+function dejaEncaisse_(fiche) {
+  if (!fiche || fiche.type !== 'Restitution' || fiche.dejaEncaisse === undefined || fiche.dejaEncaisse === null) return 0;
+  return montant_(fiche.dejaEncaisse) || 0;
+}
+
+/**
+ * { total, encaisse, reste } — Compris/Offert : tout à 0 ; Plus tard : rien encaissé ce jour.
+ * Restitution au total final : encaissé = déjà encaissé + paiements du jour.
+ */
 function finances_(fiche) {
   if (fiche.statut !== 'Payant') return { total: 0, encaisse: 0, reste: 0 };
   const total = montant_(fiche.total) || 0;
-  const encaisse = fiche.reglement === 'Plus tard' ? 0 : sommePaiements_(fiche);
+  const encaisse = (centimes_(dejaEncaisse_(fiche)) + centimes_(fiche.reglement === 'Plus tard' ? 0 : sommePaiements_(fiche))) / 100;
   return { total: total, encaisse: encaisse, reste: Math.round((total - encaisse) * 100) / 100 };
 }
 
@@ -1127,8 +1165,8 @@ function texteEmail_(fiche, numero, pourClient, raison) {
   /* ── Configuration ─────────────────────────────────────────────────────── */
   // À monter avec chaque publication : c'est le seul moyen, depuis le téléphone, de
   // savoir s'il sert encore l'ancienne page.
-  var VERSION_PAGE = 'v9';
-  var DATE_PAGE = '06/12/2026 à 12:24';  // à mettre à jour avec VERSION_PAGE à chaque publication
+  var VERSION_PAGE = 'v10';
+  var DATE_PAGE = '06/12/2026 à 13:28';  // à mettre à jour avec VERSION_PAGE à chaque publication
 
   // { url, cle } — saisis une fois par appareil. La page est publique : rien de tout
   // cela n'est écrit dans son code.
@@ -1294,9 +1332,11 @@ function texteEmail_(fiche, numero, pourClient, raison) {
     });
   }
 
-  // Le seul point de sortie d'une fiche : appelé par viderFileAttente, jamais directement.
-  function envoyerFiche(fiche) {
-    return appelApi('enregistrerFiche', fiche, DELAI_ENVOI_MS).then(function (rep) {
+  // Le seul point de sortie d'une fiche (ou d'un solde) : appelé par viderFileAttente, jamais directement.
+  function envoyerFiche(fiche) { return envoyerElement('enregistrerFiche', fiche); }
+  function envoyerSolde(solde) { return envoyerElement('encaisserSolde', solde); }
+  function envoyerElement(action, data) {
+    return appelApi(action, data, DELAI_ENVOI_MS).then(function (rep) {
       if (!rep || rep.ok !== true) {
         // Trois familles : refus métier ({ ok: false, refus: true }) ; erreur du serveur
         // ({ ok: false } sans refus : verrou, Drive, conversion PDF…) ; réponse qui n'est pas
@@ -1376,10 +1416,12 @@ function texteEmail_(fiche, numero, pourClient, raison) {
   }
 
   function fileAjouter(fiche) {
-    // « strict » : la fiche signée est sur le disque quand l'écriture est confirmée.
-    return transactionFile('readwrite', function (m) {
-      return m.put({ idEnvoi: fiche.idEnvoi, ajouteLe: Date.now(), fiche: fiche });
-    }, { durability: 'strict' });
+    return fileAjouterElement({ idEnvoi: fiche.idEnvoi, ajouteLe: Date.now(), fiche: fiche });
+  }
+  // Un solde (« À encaisser ») : { idEnvoi, ajouteLe, genre: 'solde', solde: { idEnvoi, numero, paiements }, nom }.
+  function fileAjouterElement(element) {
+    // « strict » : la fiche signée (ou le solde) est sur le disque quand l'écriture est confirmée.
+    return transactionFile('readwrite', function (m) { return m.put(element); }, { durability: 'strict' });
   }
   // La plus ancienne d'abord.
   function fileLire() {
@@ -1394,16 +1436,33 @@ function texteEmail_(fiche, numero, pourClient, raison) {
     return transactionFile('readwrite', function (m) { return m.delete(id); });
   }
 
-  // Le compteur ne compte que les fiches qui repartiront seules ; les bloquées ont leur liste.
+  // Le compteur ne compte que ce qui repartira seul ; les bloquées ont leur liste. Les soldes
+  // en attente sont aussi retenus par dossier : « À encaisser » les déduit du reste dû.
   function majFileAttente() {
     return fileLire().catch(function () { return []; }).then(function (liste) {
       var bloquees = liste.filter(function (x) { return x.bloquee; });
-      var n = liste.length - bloquees.length;
+      var actives = liste.filter(function (x) { return !x.bloquee; });
+      var soldes = actives.filter(estSolde);
+      var n = actives.length;
+      var nf = n - soldes.length;
+      enAttenteParDossier = {};
+      soldes.forEach(function (x) {
+        var num = String(x.solde.numero);
+        enAttenteParDossier[num] = (enAttenteParDossier[num] || 0) + centimesSolde(x.solde);
+      });
       montrer('blocFileAttente', n > 0);
-      el('etatFileAttente').textContent = n + (n > 1 ? ' fiches en attente' : ' fiche en attente');
+      var morceaux = [];
+      if (nf) morceaux.push(nf + (nf > 1 ? ' fiches' : ' fiche'));
+      if (soldes.length) morceaux.push(soldes.length + (soldes.length > 1 ? ' soldes' : ' solde'));
+      el('etatFileAttente').textContent = morceaux.join(' et ') + ' en attente';
       afficherBloquees(bloquees);
       return n;
     });
+  }
+
+  function estSolde(x) { return !!x && x.genre === 'solde' && !!x.solde; }
+  function centimesSolde(solde) {
+    return (solde.paiements || []).reduce(function (s, p) { return s + centimes_(Number(p.montant) || 0); }, 0);
   }
 
   function afficherBloquees(bloquees) {
@@ -1414,8 +1473,10 @@ function texteEmail_(fiche, numero, pourClient, raison) {
       var nom = ((c.prenom ? c.prenom + ' ' : '') + (c.nom || '')).trim() || '?';
       var id = echapper(x.idEnvoi);
       var occupe = x.idEnvoi === reessaiEnCours ? ' disabled' : '';
-      return '<li><strong>' + echapper(nom) + '</strong> — ' + echapper(f.type || '?') +
-        ' — ' + echapper(dateFr_(f.date)) + '<br><span class="bloquee-raison">' + echapper(x.raison || 'refusée') + '</span>' +
+      var entete = estSolde(x)
+        ? '<strong>Solde ' + echapper(x.solde.numero) + '</strong> — ' + echapper(x.nom || '?') + ' — ' + echapper(euros_(centimesSolde(x.solde) / 100))
+        : '<strong>' + echapper(nom) + '</strong> — ' + echapper(f.type || '?') + ' — ' + echapper(dateFr_(f.date));
+      return '<li>' + entete + '<br><span class="bloquee-raison">' + echapper(x.raison || 'refusée') + '</span>' +
         '<div class="bloquee-actions">' +
         '<button type="button" class="btn-second" data-reessayer="' + id + '"' + occupe + '>Réessayer</button>' +
         '<button type="button" class="btn-second" data-supprimer="' + id + '"' + occupe + '>Supprimer</button>' +
@@ -1457,9 +1518,19 @@ function texteEmail_(fiche, numero, pourClient, raison) {
   // consécutive : marquée dans la file, plus jamais renvoyée seule), 'serveur' (erreur du
   // serveur comptée sur la fiche : on passe à la suivante) ou 'panne' (laissée telle quelle).
   function traiterElement(element) {
-    return envoyerFiche(element.fiche).then(function (rep) {
+    var solde = estSolde(element);
+    return (solde ? envoyerSolde(element.solde) : envoyerFiche(element.fiche)).then(function (rep) {
       // Reçue par le serveur : on le dit, puis on la sort de la file. Si le retrait
       // échouait, la prochaine tournée la renverrait et le serveur répondrait dejaRecu.
+      if (solde) {
+        // La file d'abord (le solde n'y attend plus), puis la liste : le reste affiché ne
+        // déduit plus ce solde, déjà compté par le serveur.
+        soldeRecuA = ++horlogeDossiers;
+        return fileRetirer(element.idEnvoi).then(majFileAttente).then(function () {
+          noterSolde(element, rep);
+          return 'recue';
+        });
+      }
       noterEnvoyee(element.fiche, rep);
       annoncerRecue(rep);
       return fileRetirer(element.idEnvoi).then(function () { return 'recue'; });
@@ -1467,8 +1538,8 @@ function texteEmail_(fiche, numero, pourClient, raison) {
       if (estPanne(e)) { annoncerEchec(e); return 'panne'; }
       if (e.refus) {
         return bloquer(element, e.message).then(function (issue) {
-          afficherMessage('err', 'Fiche refusée par le serveur : ' + e.message +
-            ' Elle reste sur le téléphone, dans « Fiches bloquées ».');
+          afficherMessage('err', (solde ? 'Solde refusé par le serveur : ' : 'Fiche refusée par le serveur : ') + e.message +
+            (solde ? ' Il reste sur le téléphone' : ' Elle reste sur le téléphone') + ', dans « Fiches bloquées ».');
           return issue;
         });
       }
@@ -1478,13 +1549,14 @@ function texteEmail_(fiche, numero, pourClient, raison) {
       var comptee = Object.assign({}, element, { echecsServeur: n });
       if (n >= MAX_ECHECS_SERVEUR) {
         return bloquer(comptee, 'Mise de côté après ' + n + ' erreurs du serveur : ' + e.message).then(function (issue) {
-          afficherMessage('err', 'Fiche mise de côté après ' + n + ' erreurs du serveur (' + e.message + ').' +
-            ' Elle reste sur le téléphone, dans « Fiches bloquées ».');
+          afficherMessage('err', (solde ? 'Solde mis de côté après ' : 'Fiche mise de côté après ') + n + ' erreurs du serveur (' + e.message + ').' +
+            (solde ? ' Il reste' : ' Elle reste') + ' sur le téléphone, dans « Fiches bloquées ».');
           return issue;
         });
       }
       return fileMettreAJour(comptee).then(function () {
-        afficherMessage('warn', 'Erreur du serveur (' + n + '/' + MAX_ECHECS_SERVEUR + ') : ' + e.message + GARDEE);
+        afficherMessage('warn', 'Erreur du serveur (' + n + '/' + MAX_ECHECS_SERVEUR + ') : ' + e.message +
+          (solde ? ' Il reste en attente sur le téléphone.' : GARDEE));
         return 'serveur';
       });
     });
@@ -1557,7 +1629,7 @@ function texteEmail_(fiche, numero, pourClient, raison) {
       if (!element) return;
       var libre = Object.assign({}, element);
       delete libre.bloquee; delete libre.raison; delete libre.bloqueeLe; delete libre.echecsServeur;
-      afficherMessage('warn', 'Nouvel envoi de la fiche…');
+      afficherMessage('warn', estSolde(element) ? 'Nouvel envoi du solde…' : 'Nouvel envoi de la fiche…');
       return fileMettreAJour(libre).then(function () { return traiterElement(libre); });
     }).catch(function (e) {
       afficherMessage('err', 'File d\'attente illisible sur ce téléphone (' + (e && e.message) + ').');
@@ -1573,12 +1645,16 @@ function texteEmail_(fiche, numero, pourClient, raison) {
 
   function supprimerBloquee(id) {
     if (id === reessaiEnCours) return Promise.resolve();   // envoi de cette fiche en cours
-    if (!window.confirm('Supprimer définitivement cette fiche signée ? Elle n\'est pas sur le serveur.')) return Promise.resolve();
-    return fileRetirer(id).then(function () {
-      afficherMessage('ok', 'Fiche bloquée supprimée du téléphone.');
-    }, function (e) {
-      afficherMessage('err', 'Suppression impossible (' + (e && e.message) + ').');
-    }).then(majFileAttente);
+    return trouverDansFile(id).catch(function () { return null; }).then(function (element) {
+      var solde = estSolde(element);
+      if (!window.confirm(solde ? 'Supprimer définitivement ce solde non envoyé ?'
+        : 'Supprimer définitivement cette fiche signée ? Elle n\'est pas sur le serveur.')) return;
+      return fileRetirer(id).then(function () {
+        afficherMessage('ok', solde ? 'Solde bloqué supprimé du téléphone.' : 'Fiche bloquée supprimée du téléphone.');
+      }, function (e) {
+        afficherMessage('err', 'Suppression impossible (' + (e && e.message) + ').');
+      });
+    }).then(majFileAttente).then(afficherAEncaisser);
   }
 
   /* ── Dernières fiches reçues ───────────────────────────────────────────── */
@@ -1659,9 +1735,15 @@ function texteEmail_(fiche, numero, pourClient, raison) {
   }
 
   /* ── Dossiers ouverts (restitution) ────────────────────────────────────── */
+  // Horloge des dossiers : une liste demandée AVANT le dernier solde reçu ne connaît pas ce solde
+  // (reste périmé) : sa réponse est ignorée.
+  var horlogeDossiers = 0;
+  var soldeRecuA = 0;
   function chargerDossiers() {
+    var depart = ++horlogeDossiers;
     el('etatDossiers').textContent = 'Chargement des dossiers ouverts…';
     return appelApi('dossiersOuverts').then(function (rep) {
+      if (depart < soldeRecuA) { remplirDossiers(); return; }
       if (!rep || !rep.ok || !Array.isArray(rep.dossiers)) throw new Error((rep && rep.erreur) || 'réponse illisible');
       dossiersOuverts = rep.dossiers;
       dossiersCharges = true;
@@ -1689,23 +1771,30 @@ function texteEmail_(fiche, numero, pourClient, raison) {
     return true;
   }
 
+  // Les dossiers « à encaisser » (clôturés, ou sans décharge, avec un reste dû) ne se restituent pas.
+  function dossiersRestitution() {
+    return dossiersOuverts.filter(function (d) { return d && d.aEncaisser !== true; });
+  }
+
   function remplirDossiers() {
     var sel = el('dossier');
     var avant = sel.value;
+    var ouverts = dossiersRestitution();
     sel.innerHTML = '';
     var vide = document.createElement('option');
     vide.value = '';
-    vide.textContent = dossiersOuverts.length ? '— Choisir le dossier —' : '— Aucun dossier ouvert —';
+    vide.textContent = ouverts.length ? '— Choisir le dossier —' : '— Aucun dossier ouvert —';
     sel.appendChild(vide);
-    dossiersOuverts.forEach(function (d) {
+    ouverts.forEach(function (d) {
       var o = document.createElement('option');
       o.value = d.numero;
       o.textContent = d.numero + ' — ' + ((d.client && d.client.nom) || '?') + (d.objet ? ' — ' + d.objet : '');
       sel.appendChild(o);
     });
     sel.value = avant;
-    el('etatDossiers').textContent = dossiersOuverts.length + ' dossier(s) ouvert(s)' +
+    el('etatDossiers').textContent = ouverts.length + ' dossier(s) ouvert(s)' +
       (dateListeDossiers ? ' — liste du ' + jourHeure(dateListeDossiers) : '') + '.';
+    afficherAEncaisser();
     majDossier();
     // Même chemin qu'une saisie : si le dossier choisi a changé au serveur (ou disparu),
     // la fiche signée n'est plus la même et le contrôle d'empreinte fait resigner.
@@ -1714,10 +1803,191 @@ function texteEmail_(fiche, numero, pourClient, raison) {
 
   function dossierChoisi() {
     var n = valeur('dossier');
-    for (var i = 0; i < dossiersOuverts.length; i++) if (dossiersOuverts[i].numero === n) return dossiersOuverts[i];
+    var ouverts = dossiersRestitution();
+    for (var i = 0; i < ouverts.length; i++) if (ouverts[i].numero === n) return ouverts[i];
     return null;
   }
-  function numerosDossiersOuverts() { return dossiersOuverts.map(function (d) { return d.numero; }); }
+  function numerosDossiersOuverts() { return dossiersRestitution().map(function (d) { return d.numero; }); }
+
+  /* ── À encaisser : solde d'un dossier ──────────────────────────────────────
+     Les dossiers dont le reste dû est > 0 (ouverts ou « à encaisser »), tirés de la même liste
+     que la restitution : du serveur, sinon la dernière reçue (datée). Un solde validé ici est
+     écrit dans la MÊME file que les fiches (genre 'solde', son propre idEnvoi) puis part par
+     encaisserSolde : hors ligne il attend, refusé il va dans « Fiches bloquées ». Pas de
+     signature : c'est un encaissement, pas une fiche. Ce qui attend dans la file est déduit du
+     reste dû affiché, pour qu'un second solde ne dépasse jamais ce qui est réellement dû. */
+  var soldeChoisi = null;          // dossier en cours d'encaissement
+  var idEnvoiSolde = '';
+  var soldeEnCours = false;        // écriture du solde dans la file
+  var compteurSolde = 0;
+  var enAttenteParDossier = {};    // numéro -> centimes de soldes en file (non bloqués)
+
+  function montantTexte(n) {
+    return Math.round(n) === n ? String(n) : n.toFixed(2).replace('.', ',');
+  }
+  function centimesReste(d) { return centimes_(Number((d.finances || {}).reste) || 0); }
+  function resteDisponible(d) { return Math.max(0, centimesReste(d) - (enAttenteParDossier[String(d.numero)] || 0)); }
+  function dossiersAEncaisser() {
+    return dossiersOuverts.filter(function (d) { return d && centimesReste(d) > 0; });
+  }
+  function nomDossier(d) {
+    var c = (d && d.client) || {};
+    return ((c.prenom ? c.prenom + ' ' : '') + (c.nom || '')).trim() || '?';
+  }
+
+  function ouvrirAEncaisser() {
+    var ouvert = el('sectionAEncaisser').style.display !== 'none';
+    montrer('sectionAEncaisser', !ouvert);
+    if (ouvert) { fermerSolde(); return; }
+    afficherAEncaisser();
+    // Avec réseau, la liste du serveur à l'instant (remplirDossiers la réaffiche).
+    if (navigator.onLine && reglagesComplets()) chargerDossiers();
+  }
+
+  // textContent partout : rien de ce que renvoie le serveur n'est interprété comme du HTML.
+  function afficherAEncaisser() {
+    var ul = el('listeAEncaisser');
+    var liste = dossiersAEncaisser();
+    ul.innerHTML = '';
+    liste.forEach(function (d) {
+      var dispo = resteDisponible(d);
+      var attente = enAttenteParDossier[String(d.numero)] || 0;
+      var li = document.createElement('li');
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pill' + (soldeChoisi && soldeChoisi.numero === d.numero ? ' on' : '');
+      b.setAttribute('data-encaisser', String(d.numero));
+      b.disabled = dispo <= 0;
+      b.textContent = [String(d.numero), nomDossier(d), d.objet ? String(d.objet) : ''].filter(Boolean).join(' — ') +
+        ' — reste ' + euros_(dispo / 100) + (attente ? ' (' + euros_(attente / 100) + ' en attente d\'envoi)' : '');
+      li.appendChild(b);
+      ul.appendChild(li);
+    });
+    el('etatAEncaisser').textContent = (liste.length ? liste.length + ' dossier(s) à encaisser' : 'Aucun dossier à encaisser') +
+      (dateListeDossiers ? ' — liste du ' + jourHeure(dateListeDossiers) : '') + '.';
+  }
+
+  function choisirSolde(numero) {
+    var d = dossiersAEncaisser().filter(function (x) { return String(x.numero) === numero; })[0];
+    if (!d || resteDisponible(d) <= 0) return;
+    soldeChoisi = d;
+    idEnvoiSolde = nouvelIdEnvoi();
+    el('soldePaiements').innerHTML = '';
+    compteurSolde = 0;
+    ajouterLigneSolde(montantTexte(resteDisponible(d) / 100));
+    el('infoSolde').textContent = d.numero + ' — ' + nomDossier(d) + ' — reste dû ' + euros_(resteDisponible(d) / 100) +
+      '. Montant modifiable : un paiement partiel laisse le reste dû.';
+    montrer('blocSolde', true);
+    el('btnValiderSolde').disabled = false;
+    afficherAEncaisser();
+  }
+
+  function fermerSolde() {
+    soldeChoisi = null;
+    idEnvoiSolde = '';
+    el('soldePaiements').innerHTML = '';
+    montrer('blocSolde', false);
+    afficherAEncaisser();
+  }
+
+  function ajouterLigneSolde(montant) {
+    compteurSolde++;
+    var n = compteurSolde;
+    var ligne = document.createElement('div');
+    ligne.className = 'ligne-paiement';
+    var sel = document.createElement('select');
+    sel.id = 'soldeMode-' + n;
+    sel.setAttribute('aria-label', 'Mode de paiement');
+    [''].concat(MODES_PAIEMENT).forEach(function (m) {
+      var o = document.createElement('option');
+      o.value = m;
+      o.textContent = m || 'Mode…';
+      sel.appendChild(o);
+    });
+    var champ = document.createElement('input');
+    champ.type = 'text';
+    champ.className = 'fv';
+    champ.id = 'soldeMontant-' + n;
+    champ.setAttribute('inputmode', 'decimal');
+    champ.setAttribute('aria-label', 'Montant');
+    champ.placeholder = 'Montant €';
+    champ.value = montant || '';
+    var suppr = document.createElement('button');
+    suppr.type = 'button';
+    suppr.textContent = '✕';
+    suppr.setAttribute('aria-label', 'Retirer ce paiement');
+    suppr.addEventListener('click', function () { ligne.parentNode.removeChild(ligne); });
+    ligne.appendChild(sel);
+    ligne.appendChild(champ);
+    ligne.appendChild(suppr);
+    el('soldePaiements').appendChild(ligne);
+  }
+
+  // Paiements du solde, contrôlés comme au serveur : mode connu, montant lisible > 0, total
+  // au plus le reste disponible. Lève une Error en français.
+  function lirePaiementsSolde(d) {
+    var paiements = [];
+    Array.prototype.forEach.call(el('soldePaiements').querySelectorAll('.ligne-paiement'), function (ligne) {
+      var mode = ligne.querySelector('select').value;
+      var texte = String(ligne.querySelector('input').value || '').trim();
+      if (!mode && !texte) return;
+      if (MODES_PAIEMENT.indexOf(mode) < 0) throw new Error('Choisissez le mode de paiement.');
+      var m = montant_(texte);
+      if (m === null || centimes_(m) <= 0) throw new Error('Montant manquant ou nul.');
+      paiements.push({ mode: mode, montant: centimes_(m) / 100 });
+    });
+    if (!paiements.length) throw new Error('Aucun paiement saisi.');
+    var total = centimesSolde({ paiements: paiements });
+    var dispo = resteDisponible(d);
+    if (total > dispo) throw new Error('Le reste dû est de ' + euros_(dispo / 100) + ' : montant trop élevé.');
+    return paiements;
+  }
+
+  function validerSolde() {
+    if (soldeEnCours || !soldeChoisi) return;
+    var d = soldeChoisi;
+    var paiements;
+    try { paiements = lirePaiementsSolde(d); } catch (e) { afficherMessage('err', e.message); return; }
+    soldeEnCours = true;
+    el('btnValiderSolde').disabled = true;
+    var solde = { idEnvoi: idEnvoiSolde || nouvelIdEnvoi(), numero: String(d.numero), paiements: paiements };
+    var element = { idEnvoi: solde.idEnvoi, ajouteLe: Date.now(), genre: 'solde', solde: solde, nom: nomDossier(d) };
+    fileAjouterElement(element).then(function () {
+      soldeEnCours = false;
+      fermerSolde();
+      afficherMessage('warn', !reglagesComplets()
+        ? 'Solde enregistré sur le téléphone. Il partira une fois l\'appareil réglé.'
+        : navigator.onLine ? 'Solde enregistré sur le téléphone, envoi en cours…' : 'Solde enregistré sur le téléphone, en attente de réseau.');
+      majFileAttente().then(afficherAEncaisser);
+      viderFileAttente();
+    }, function (e) {
+      soldeEnCours = false;
+      el('btnValiderSolde').disabled = false;
+      afficherMessage('err', 'Le solde n\'a pas pu être enregistré sur le téléphone (' +
+        ((e && (e.message || e.name)) || 'erreur inconnue') + ') : il n\'est PAS parti. Réessayez.');
+    });
+  }
+
+  // Reçu par le serveur : le reste du dossier (liste et cache) devient celui du serveur.
+  function noterSolde(element, rep) {
+    var numero = String(rep.numero || element.solde.numero);
+    var reste = Number(rep.reste) || 0;
+    var maj1 = function (d) {
+      if (!d || (String(d.numero) !== numero && String(d.numero) !== String(element.solde.numero))) return;
+      var f = d.finances || (d.finances = {});
+      f.reste = reste;
+      var total = Number(f.total) || 0;
+      if (total >= reste) f.encaisse = Math.round((total - reste) * 100) / 100;
+    };
+    dossiersOuverts.forEach(maj1);
+    var c = lireJson(CLE_DOSSIERS, null);
+    if (c && Array.isArray(c.dossiers)) {
+      c.dossiers.forEach(maj1);
+      ecrireJson(CLE_DOSSIERS, c);
+    }
+    afficherMessage('ok', 'Solde encaissé : ' + euros_(centimesSolde(element.solde) / 100) + ' — reste ' + euros_(reste));
+    remplirDossiers();
+  }
 
   function majDossier() {
     var d = dossierChoisi();
@@ -2345,7 +2615,7 @@ function texteEmail_(fiche, numero, pourClient, raison) {
     var offert = choix.statut === 'Offert';
     var sc = signatures.client;
     var sf = signatures.frederic;
-    return {
+    var fiche = {
       idEnvoi: idEnvoi,
       type: type,
       dossier: restitution ? valeur('dossier') : '',
@@ -2371,6 +2641,13 @@ function texteEmail_(fiche, numero, pourClient, raison) {
       signatureClient: { donnees: sc ? sc.donnees : '', signePar: sc ? sc.signePar : '' },
       signatureFrederic: { donnees: sf ? sf.donnees : '' }
     };
+    // Restitution payante : le total saisi est le « Total final » du dossier (modifiable), et ce
+    // que le dossier a déjà reçu en est déduit (le serveur le recalcule sous son verrou).
+    if (restitution && payant && d) {
+      fiche.totalCorrige = fiche.total;
+      fiche.dejaEncaisse = Number((d.finances || {}).encaisse) || 0;
+    }
+    return fiche;
   }
 
   function mentionsDe(fiche) {
@@ -2452,9 +2729,12 @@ function texteEmail_(fiche, numero, pourClient, raison) {
     montrer('blocPayant', payant);
     montrer('blocPaiements', payant && !!choix.reglement && choix.reglement !== 'Plus tard');
     var dossier = restitution ? dossierChoisi() : null;
-    var resteDossier = dossier ? Number((dossier.finances || {}).reste) || 0 : 0;
-    montrer('soldeDossier', resteDossier > 0);
-    el('soldeDossier').textContent = resteDossier > 0 ? 'Solde du dossier ' + dossier.numero + ' : ' + euros_(resteDossier) : '';
+    var fd = (dossier && dossier.finances) || {};
+    var montrerSolde = !!dossier && ((Number(fd.total) || 0) > 0 || (Number(fd.reste) || 0) > 0);
+    montrer('soldeDossier', montrerSolde);
+    el('soldeDossier').textContent = montrerSolde ? 'Dossier ' + dossier.numero + ' : total ' + euros_(Number(fd.total) || 0) +
+      ' — déjà encaissé ' + euros_(Number(fd.encaisse) || 0) + ' — reste dû ' + euros_(Number(fd.reste) || 0) : '';
+    el('libelleTotal').textContent = restitution ? 'Total final (€)' : 'Total (€)';
     majFinances();
 
     // Mentions
@@ -2471,16 +2751,18 @@ function texteEmail_(fiche, numero, pourClient, raison) {
     var boite = el('resteFinances');
     if (choix.statut !== 'Payant') { boite.textContent = ''; return; }
     var f;
+    var dossier = choix.type === 'Restitution' ? dossierChoisi() : null;
     try {
-      f = finances_({ statut: 'Payant', total: valeur('total'), reglement: choix.reglement,
-        paiements: choix.reglement && choix.reglement !== 'Plus tard' ? lirePaiements() : [] });
+      f = finances_({ type: choix.type, statut: 'Payant', total: valeur('total'), reglement: choix.reglement,
+        paiements: choix.reglement && choix.reglement !== 'Plus tard' ? lirePaiements() : [],
+        dejaEncaisse: dossier ? Number((dossier.finances || {}).encaisse) || 0 : null });
     } catch (e) {
       boite.className = 'solde faux';
       boite.textContent = e.message;
       return;
     }
     boite.className = 'solde' + (f.reste < 0 ? ' faux' : '');
-    boite.innerHTML = 'Total ' + echapper(euros_(f.total)) + ' — encaissé ' + echapper(euros_(f.encaisse)) +
+    boite.innerHTML = (dossier ? 'Total final ' : 'Total ') + echapper(euros_(f.total)) + ' — encaissé ' + echapper(euros_(f.encaisse)) +
       ' — <strong>reste ' + echapper(euros_(f.reste)) + '</strong>';
   }
 
@@ -2710,9 +2992,18 @@ function texteEmail_(fiche, numero, pourClient, raison) {
     return '';
   }
 
+  // Restitution d'un dossier dont un solde attend dans la file : le déjà encaissé de la fiche
+  // serait faux (le solde n'est pas encore au serveur) ; on l'envoie (ou le supprime) d'abord.
+  function erreurSolde() {
+    if (choix.type !== 'Restitution') return '';
+    var d = dossierChoisi();
+    return d && (enAttenteParDossier[String(d.numero)] || 0) > 0
+      ? 'Un solde de ce dossier attend l\'envoi : envoyez-le d\'abord (ou supprimez-le).' : '';
+  }
+
   function ouvrirSignature(qui) {
     if (qui !== 'client' && qui !== 'frederic') return;
-    var erreur = erreurFiche(construireFiche(), false);
+    var erreur = erreurFiche(construireFiche(), false) || erreurSolde();
     if (erreur) { afficherMessage('err', erreur); return; }
     signataire = qui;
     var client = qui === 'client';
@@ -2897,7 +3188,7 @@ function texteEmail_(fiche, numero, pourClient, raison) {
       document.addEventListener(evenement, function (e) {
         var cible = e.target;
         if (!cible || cible.type === 'file') return;
-        if (cible.closest && cible.closest('#modaleSignature, details.reglages')) return;
+        if (cible.closest && cible.closest('#modaleSignature, details.reglages, #sectionAEncaisser')) return;
         maj();
       });
     });
@@ -2933,13 +3224,13 @@ function texteEmail_(fiche, numero, pourClient, raison) {
       }
       // Lieu du dossier : la pièce peut être rendue ailleurs, il reste modifiable.
       lieuDepuisDossier(d);
-      // Reste dû sur le dossier : la restitution est payante de ce reste (modifiable).
-      // Rien de dû : aucun préremplissage financier.
-      var reste = d ? Number((d.finances || {}).reste) || 0 : 0;
-      if (reste > 0) {
-        choix.statut = 'Payant';
-        el('total').value = Math.round(reste) === reste ? String(reste) : reste.toFixed(2).replace('.', ',');
-      }
+      // « Total final » : le total du dossier, modifiable (total corrigé) ; le reste affiché en
+      // déduit ce que le dossier a déjà reçu. Reste dû : la restitution est payante. Rien de dû
+      // et aucun total : aucun préremplissage financier.
+      var fd = (d && d.finances) || {};
+      var totalDossier = Number(fd.total) || 0;
+      if (totalDossier > 0) el('total').value = montantTexte(totalDossier);
+      if ((Number(fd.reste) || 0) > 0) choix.statut = 'Payant';
       majDossier();
       maj();
     });
@@ -2958,6 +3249,10 @@ function texteEmail_(fiche, numero, pourClient, raison) {
         navigator.storage.persist().catch(function () {});
       }
     } catch (e) { /* indisponible */ }
+    el('listeAEncaisser').addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-encaisser]') : null;
+      if (b && !b.disabled) choisirSolde(b.getAttribute('data-encaisser'));
+    });
     el('listeBloquees').addEventListener('click', function (e) {
       var b = e.target && e.target.closest ? e.target.closest('button') : null;
       if (!b) return;
